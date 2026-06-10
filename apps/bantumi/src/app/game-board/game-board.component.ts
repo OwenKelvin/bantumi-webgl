@@ -1,0 +1,157 @@
+import { Component, ElementRef, ViewChild, inject, signal, effect, AfterViewInit, OnDestroy } from '@angular/core';
+import { BantumiGameService, Player } from '../core/bantumi-game.service';
+import { WebGLRendererService } from '../core/webgl-renderer.service';
+
+@Component({
+  selector: 'app-game-board',
+  standalone: true,
+  template: `
+    <div class="relative w-full h-full flex flex-col items-center justify-center select-none">
+      
+      <!-- Header / Scores -->
+      <div class="absolute top-4 left-0 right-0 flex justify-between items-center px-8 z-10">
+        <div class="flex flex-col items-start"
+             [class.opacity-50]="game.currentPlayer() !== 2"
+             [class.opacity-100]="game.currentPlayer() === 2">
+          <span class="text-sm text-[#C0C0C0] font-medium uppercase tracking-wider">Player 2</span>
+          <span class="text-3xl font-bold text-[#C0C0C0]">{{ game.scores()[2] }}</span>
+        </div>
+        
+        <div class="flex flex-col items-center">
+          <span class="text-xs text-[#A67B5B] uppercase tracking-widest mb-1">Bantumi</span>
+          <div class="px-4 py-1.5 rounded-full bg-[#2C1810] border border-[#5C3A1E]">
+            <span class="text-sm font-medium"
+                  [class.text-[#FFD700]]="game.currentPlayer() === 1"
+                  [class.text-[#C0C0C0]]="game.currentPlayer() === 2">
+              {{ game.message() }}
+            </span>
+          </div>
+        </div>
+        
+        <div class="flex flex-col items-end"
+             [class.opacity-50]="game.currentPlayer() !== 1"
+             [class.opacity-100]="game.currentPlayer() === 1">
+          <span class="text-sm text-[#FFD700] font-medium uppercase tracking-wider">Player 1</span>
+          <span class="text-3xl font-bold text-[#FFD700]">{{ game.scores()[1] }}</span>
+        </div>
+      </div>
+
+      <!-- Canvas -->
+      <canvas 
+        #canvas
+        class="w-full h-full cursor-pointer"
+        (click)="onClick($event)"
+        (mousemove)="onMouseMove($event)"
+        (mouseleave)="onMouseLeave()"
+      ></canvas>
+
+      <!-- Controls -->
+      <div class="absolute bottom-6 flex items-center gap-4 z-10">
+        <button 
+          (click)="game.resetGame()"
+          class="px-6 py-2.5 rounded-full bg-[#5C3A1E] text-[#F5E6D3] font-medium text-sm
+                 hover:bg-[#8B5E3C] transition-all duration-200 shadow-lg border border-[#8B5E3C]/50"
+        >
+          New Game
+        </button>
+        
+        @if (game.isGameOver()) {
+          <button 
+            (click)="game.resetGame()"
+            class="px-6 py-2.5 rounded-full bg-[#FFD700] text-[#1A120B] font-bold text-sm
+                   hover:bg-[#FFE44D] transition-all duration-200 shadow-lg shadow-[#FFD700]/20 animate-pulse"
+          >
+            Play Again
+          </button>
+        }
+      </div>
+
+      <!-- Turn indicator -->
+      <div class="absolute left-4 top-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
+        <div class="w-1 h-16 rounded-full transition-all duration-500"
+             [class.bg-[#FFD700]]="game.currentPlayer() === 1"
+             [class.bg-[#C0C0C0]]="game.currentPlayer() === 2"
+             [class.shadow-[0_0_12px_rgba(255,215,0,0.5)]]="game.currentPlayer() === 1"
+             [class.shadow-[0_0_12px_rgba(192,192,192,0.5)]]="game.currentPlayer() === 2"
+             [class.opacity-40]="game.isGameOver()"
+        ></div>
+      </div>
+    </div>
+  `
+})
+export class GameBoardComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('canvas', { static: true }) canvasRef!: ElementRef<HTMLCanvasElement>;
+
+  game = inject(BantumiGameService);
+  renderer = inject(WebGLRendererService);
+
+  private animFrameId = 0;
+  private hoveredPit = signal(-1);
+
+  ngAfterViewInit(): void {
+    const canvas = this.canvasRef.nativeElement;
+    const success = this.renderer.init(canvas);
+    if (!success) {
+      console.error('WebGL initialization failed');
+      return;
+    }
+
+    // Handle resize
+    const resizeObserver = new ResizeObserver(() => {
+      this.renderer.resize(canvas);
+    });
+    resizeObserver.observe(canvas);
+
+    // Start render loop
+    this.renderLoop();
+
+    // Clean up observer on destroy
+    this.ngOnDestroy = () => {
+      cancelAnimationFrame(this.animFrameId);
+      resizeObserver.disconnect();
+    };
+  }
+
+  ngOnDestroy(): void {
+    // Implemented dynamically in ngAfterViewInit
+  }
+
+  private renderLoop(): void {
+    this.renderer.setHoveredPit(this.hoveredPit());
+    this.renderer.render();
+    this.animFrameId = requestAnimationFrame(() => this.renderLoop());
+  }
+
+  onClick(event: MouseEvent): void {
+    const canvas = this.canvasRef.nativeElement;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    const pitIndex = this.renderer.screenToPit(x, y);
+    if (pitIndex >= 0) {
+      const result = this.game.sow(pitIndex);
+      if (result) {
+        // Trigger a brief animation state
+        this.game.setAnimating(true);
+        setTimeout(() => this.game.setAnimating(false), 400);
+      }
+    }
+  }
+
+  onMouseMove(event: MouseEvent): void {
+    const canvas = this.canvasRef.nativeElement;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    const pitIndex = this.renderer.screenToPit(x, y);
+    if (pitIndex !== this.hoveredPit()) {
+      this.hoveredPit.set(pitIndex);
+    }
+  }
+
+  onMouseLeave(): void {
+    this.hoveredPit.set(-1);
+  }
+}
