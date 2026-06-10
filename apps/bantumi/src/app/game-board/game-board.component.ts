@@ -55,7 +55,7 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
         <div class="flex flex-col items-start"
              [class.opacity-60]="game.currentPlayer() !== 2"
              [class.opacity-100]="game.currentPlayer() === 2">
-          <span class="text-sm text-[#E8E8E8] font-medium uppercase tracking-wider">{{ game.playerNames()[2] }}</span>
+          <span class="text-sm text-[#E8E8E8] font-medium uppercase tracking-wider">{{ game.playerNames()[2] || 'Player 2' }}</span>
           <span class="text-3xl font-bold text-[#E8E8E8]">{{ game.scores()[2] }}</span>
         </div>
 
@@ -73,7 +73,7 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
         <div class="flex flex-col items-end"
              [class.opacity-60]="game.currentPlayer() !== 1"
              [class.opacity-100]="game.currentPlayer() === 1">
-          <span class="text-sm text-[#FFE44D] font-medium uppercase tracking-wider">{{ game.playerNames()[1] }}</span>
+          <span class="text-sm text-[#FFE44D] font-medium uppercase tracking-wider">{{ game.playerNames()[1] || 'Player 1' }}</span>
           <span class="text-3xl font-bold text-[#FFE44D]">{{ game.scores()[1] }}</span>
         </div>
       </div>

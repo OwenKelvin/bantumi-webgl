@@ -122,7 +122,7 @@ export class BantumiGameService {
 
     const nextPlayer: Player = extraTurn ? s.currentPlayer : (s.currentPlayer === 1 ? 2 : 1);
 
-    const nextName = s.playerNames[nextPlayer];
+    const nextName = s.playerNames[nextPlayer] || `Player ${nextPlayer}`;
     let message = isGameOver
       ? this.getWinnerMessage(scores)
       : `${extraTurn ? 'Extra turn' : `${nextName}'s turn`}`;
@@ -147,13 +147,16 @@ export class BantumiGameService {
   }
 
   startGame(): void {
-    this.state.update(s => ({ ...s, gameStarted: true }));
+    this.state.update(s => {
+      const currentName = s.playerNames[s.currentPlayer] || `Player ${s.currentPlayer}`;
+      return { ...s, gameStarted: true, message: `${currentName}'s turn` };
+    });
   }
 
   setPlayerName(player: Player, name: string): void {
     this.state.update(s => ({
       ...s,
-      playerNames: { ...s.playerNames, [player]: name || `Player ${player}` }
+      playerNames: { ...s.playerNames, [player]: name }
     }));
   }
 
@@ -180,8 +183,10 @@ export class BantumiGameService {
 
   private getWinnerMessage(scores: { 1: number; 2: number }): string {
     const names = this.state().playerNames;
-    if (scores[1] > scores[2]) return `${names[1]} wins! ${scores[1]} - ${scores[2]}`;
-    if (scores[2] > scores[1]) return `${names[2]} wins! ${scores[2]} - ${scores[1]}`;
+    const name1 = names[1] || 'Player 1';
+    const name2 = names[2] || 'Player 2';
+    if (scores[1] > scores[2]) return `${name1} wins! ${scores[1]} - ${scores[2]}`;
+    if (scores[2] > scores[1]) return `${name2} wins! ${scores[2]} - ${scores[1]}`;
     return `It's a draw! ${scores[1]} - ${scores[2]}`;
   }
 }
