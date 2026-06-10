@@ -11,15 +11,15 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
       <!-- Header / Scores -->
       <div class="absolute top-4 left-0 right-0 flex justify-between items-center px-8 z-10">
         <div class="flex flex-col items-start"
-             [class.opacity-50]="game.currentPlayer() !== 2"
+             [class.opacity-60]="game.currentPlayer() !== 2"
              [class.opacity-100]="game.currentPlayer() === 2">
-          <span class="text-sm text-[#C0C0C0] font-medium uppercase tracking-wider">Player 2</span>
-          <span class="text-3xl font-bold text-[#C0C0C0]">{{ game.scores()[2] }}</span>
+          <span class="text-sm text-[#E8E8E8] font-medium uppercase tracking-wider">Player 2</span>
+          <span class="text-3xl font-bold text-[#E8E8E8]">{{ game.scores()[2] }}</span>
         </div>
         
         <div class="flex flex-col items-center">
-          <span class="text-xs text-[#A67B5B] uppercase tracking-widest mb-1">Bantumi</span>
-          <div class="px-4 py-1.5 rounded-full bg-[#2C1810] border border-[#5C3A1E]">
+          <span class="text-xs text-[#C4956A] uppercase tracking-widest mb-1">Bantumi</span>
+          <div class="px-4 py-1.5 rounded-full bg-[#3A2518] border border-[#8B5E3C]">
             <span class="text-sm font-medium"
                   [class.text-[#FFD700]]="game.currentPlayer() === 1"
                   [class.text-[#C0C0C0]]="game.currentPlayer() === 2">
@@ -29,10 +29,10 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
         </div>
         
         <div class="flex flex-col items-end"
-             [class.opacity-50]="game.currentPlayer() !== 1"
+             [class.opacity-60]="game.currentPlayer() !== 1"
              [class.opacity-100]="game.currentPlayer() === 1">
-          <span class="text-sm text-[#FFD700] font-medium uppercase tracking-wider">Player 1</span>
-          <span class="text-3xl font-bold text-[#FFD700]">{{ game.scores()[1] }}</span>
+          <span class="text-sm text-[#FFE44D] font-medium uppercase tracking-wider">Player 1</span>
+          <span class="text-3xl font-bold text-[#FFE44D]">{{ game.scores()[1] }}</span>
         </div>
       </div>
 
@@ -47,19 +47,19 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
 
       <!-- Controls -->
       <div class="absolute bottom-6 flex items-center gap-4 z-10">
-        <button 
+        <button
           (click)="game.resetGame()"
-          class="px-6 py-2.5 rounded-full bg-[#5C3A1E] text-[#F5E6D3] font-medium text-sm
-                 hover:bg-[#8B5E3C] transition-all duration-200 shadow-lg border border-[#8B5E3C]/50"
+          class="px-6 py-2.5 rounded-full bg-[#6B4226] text-[#F5E6D3] font-medium text-sm
+                 hover:bg-[#8B5E3C] transition-all duration-200 shadow-lg border border-[#A67B5B]/60"
         >
           New Game
         </button>
         
         @if (game.isGameOver()) {
-          <button 
+          <button
             (click)="game.resetGame()"
-            class="px-6 py-2.5 rounded-full bg-[#FFD700] text-[#1A120B] font-bold text-sm
-                   hover:bg-[#FFE44D] transition-all duration-200 shadow-lg shadow-[#FFD700]/20 animate-pulse"
+            class="px-6 py-2.5 rounded-full bg-[#FFE44D] text-[#1A120B] font-bold text-sm
+                   hover:bg-[#FFF066] transition-all duration-200 shadow-lg shadow-[#FFE44D]/30 animate-pulse"
           >
             Play Again
           </button>
@@ -71,8 +71,8 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
         <div class="w-1 h-16 rounded-full transition-all duration-500"
              [class.bg-[#FFD700]]="game.currentPlayer() === 1"
              [class.bg-[#C0C0C0]]="game.currentPlayer() === 2"
-             [class.shadow-[0_0_12px_rgba(255,215,0,0.5)]]="game.currentPlayer() === 1"
-             [class.shadow-[0_0_12px_rgba(192,192,192,0.5)]]="game.currentPlayer() === 2"
+             [class.shadow-[0_0_12px_rgba(255,228,77,0.6)]]="game.currentPlayer() === 1"
+             [class.shadow-[0_0_12px_rgba(232,232,232,0.6)]]="game.currentPlayer() === 2"
              [class.opacity-40]="game.isGameOver()"
         ></div>
       </div>

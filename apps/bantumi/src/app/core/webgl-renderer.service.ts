@@ -1,73 +1,96 @@
 import { Injectable, inject } from '@angular/core';
 import { BantumiGameService } from './bantumi-game.service';
 
-// Vertex shader: simple 2D circle using point sprites
 const VERTEX_SHADER = `
   attribute vec2 a_position;
   attribute float a_radius;
   attribute vec3 a_color;
-  attribute float a_seedOffset; // 0-1 for stacking seeds
+  attribute float a_shapeType; // 0 = pit, 1 = seed, 2 = store
+  attribute float a_highlight;
 
   varying vec3 v_color;
-  varying float v_radius;
-  varying vec2 v_center;
+  varying float v_shapeType;
+  varying float v_highlight;
+  varying float v_aspect;
 
   uniform vec2 u_resolution;
   uniform float u_seedScale;
 
   void main() {
     v_color = a_color;
-    v_radius = a_radius;
-    v_center = a_position;
+    v_shapeType = a_shapeType;
+    v_highlight = a_highlight;
 
-    // Convert to clip space (-1 to 1)
+    // Stores are tall ovals (aspect = 1.7), everything else is circular
+    v_aspect = (a_shapeType > 1.5) ? 1.7 : 1.0;
+
     vec2 clipSpace = ((a_position / u_resolution) * 2.0) - 1.0;
-    // Flip Y for WebGL (origin bottom-left)
     clipSpace.y = -clipSpace.y;
 
     gl_Position = vec4(clipSpace, 0.0, 1.0);
-    gl_PointSize = a_radius * 2.0 * u_seedScale;
+
+    // Point sprite must be large enough for the tallest dimension
+    float sizeScale = max(1.0, v_aspect);
+    gl_PointSize = a_radius * 2.0 * u_seedScale * sizeScale;
   }
 `;
 
-// Fragment shader: circle with anti-aliasing + highlight
 const FRAGMENT_SHADER = `
   precision mediump float;
 
   varying vec3 v_color;
-  varying float v_radius;
+  varying float v_shapeType;
+  varying float v_highlight;
+  varying float v_aspect;
 
-  uniform float u_highlight; // 0 = normal, 1 = highlighted
-  uniform float u_time;      // for subtle glow animation
+  uniform float u_time;
 
   void main() {
-    // Convert point coord to centered circle coords
     vec2 coord = gl_PointCoord - vec2(0.5);
-    float dist = length(coord);
+
+    // Apply aspect ratio to create oval shapes for stores
+    float dist = length(vec2(coord.x * v_aspect, coord.y));
 
     if (dist > 0.5) discard;
 
-    // Create nice shading
     vec3 color = v_color;
+    float alpha = 1.0;
 
-    // Add 3D-like shading (light from top-left)
-    float shading = 1.0 - dist * 0.4;
-    color *= shading;
+    if (v_shapeType > 0.5 && v_shapeType < 1.5) {
+      // ===== SEED =====
+      // Bright, minimal shading so it pops against dark pits
+      float shading = 0.92 - dist * 0.12;
+      color *= shading;
 
-    // Add specular highlight
-    vec2 lightDir = normalize(vec2(-0.3, -0.3));
-    float specular = pow(max(0.0, dot(normalize(vec3(coord, 0.5)), vec3(lightDir, 1.0))), 32.0);
-    color += vec3(1.0) * specular * 0.3;
+      // Small polished highlight
+      vec2 lightDir = normalize(vec2(-0.3, -0.3));
+      float specular = pow(max(0.0, dot(normalize(vec3(coord, 0.5)), vec3(lightDir, 1.0))), 20.0);
+      color += vec3(1.0) * specular * 0.4;
 
-    // Highlight effect for hovered pit
-    if (u_highlight > 0.5) {
-      float pulse = sin(u_time * 3.0) * 0.1 + 0.9;
-      color *= pulse;
-      color += vec3(0.2, 0.2, 0.1) * (1.0 - dist * 2.0);
+      alpha = 1.0 - smoothstep(0.42, 0.5, dist);
+    } else {
+      // ===== PIT / STORE =====
+      // Dark bowl: deeper in center, subtle rim
+      float bowl = 0.65 + dist * 0.55;
+      color *= bowl;
+
+      // Soft rim light
+      float rim = smoothstep(0.30, 0.48, dist) * 0.12;
+      color += vec3(rim);
+
+      // Inner shadow ring for depth
+      float innerRing = smoothstep(0.15, 0.30, dist) * smoothstep(0.45, 0.30, dist) * 0.08;
+      color -= vec3(innerRing);
+
+      // Hover glow
+      if (v_highlight > 0.5) {
+        float pulse = sin(u_time * 3.0) * 0.06 + 0.94;
+        color *= pulse;
+        color += vec3(0.18, 0.14, 0.08) * (1.0 - dist * 2.0);
+      }
+
+      alpha = 1.0 - smoothstep(0.44, 0.5, dist);
     }
-
-    // Smooth edges
-    float alpha = 1.0 - smoothstep(0.4, 0.5, dist);
 
     gl_FragColor = vec4(color, alpha);
   }
@@ -82,26 +105,40 @@ export class WebGLRendererService {
   private positionLoc!: number;
   private radiusLoc!: number;
   private colorLoc!: number;
-  private seedOffsetLoc!: number;
+  private shapeTypeLoc!: number;
+  private highlightLoc!: number;
   private resolutionLoc!: WebGLUniformLocation | null;
   private seedScaleLoc!: WebGLUniformLocation | null;
-  private highlightLoc!: WebGLUniformLocation | null;
   private timeLoc!: WebGLUniformLocation | null;
 
   private canvasWidth = 0;
   private canvasHeight = 0;
   private startTime = performance.now();
 
-  // Pit layout
   private pitPositions: { x: number; y: number; radius: number }[] = [];
   private hoveredPit: number = -1;
+
+  // Dice-like cluster patterns for seed counts 1-12
+  private static readonly SEED_PATTERNS: Record<number, [number, number][]> = {
+    1: [[0, 0]],
+    2: [[-0.6, -0.6], [0.6, 0.6]],
+    3: [[-0.6, -0.6], [0, 0], [0.6, 0.6]],
+    4: [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]],
+    5: [[-0.6, -0.6], [0.6, -0.6], [0, 0], [-0.6, 0.6], [0.6, 0.6]],
+    6: [[-0.6, -0.55], [0.6, -0.55], [-0.6, 0.55], [0.6, 0.55], [-0.6, 0], [0.6, 0]],
+    7: [[-0.6, -0.6], [0.6, -0.6], [0, 0], [-0.6, 0.6], [0.6, 0.6], [0, -0.6], [0, 0.6]],
+    8: [[-0.6, -0.6], [0.6, -0.6], [0, -0.35], [-0.6, 0.6], [0.6, 0.6], [0, 0.35], [-0.35, 0], [0.35, 0]],
+    9: [[-0.6, -0.6], [0.6, -0.6], [0, -0.6], [-0.6, 0.6], [0.6, 0.6], [0, 0.6], [-0.6, 0], [0.6, 0], [0, 0]],
+    10: [[-0.6, -0.6], [0.6, -0.6], [-0.3, -0.6], [0.3, -0.6], [-0.6, 0.6], [0.6, 0.6], [-0.3, 0.6], [0.3, 0.6], [-0.6, 0], [0.6, 0]],
+    11: [[-0.6, -0.6], [0.6, -0.6], [-0.3, -0.6], [0.3, -0.6], [0, -0.3], [-0.6, 0.6], [0.6, 0.6], [-0.3, 0.6], [0.3, 0.6], [0, 0.3], [0, 0]],
+    12: [[-0.6, -0.6], [0.6, -0.6], [-0.3, -0.6], [0.3, -0.6], [-0.6, 0], [0.6, 0], [-0.6, 0.6], [0.6, 0.6], [-0.3, 0.6], [0.3, 0.6], [-0.3, 0], [0.3, 0]],
+  };
 
   init(canvas: HTMLCanvasElement): boolean {
     const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
     if (!gl) return false;
     this.gl = gl;
 
-    // Compile shaders
     const vs = this.compileShader(gl.VERTEX_SHADER, VERTEX_SHADER);
     const fs = this.compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
     if (!vs || !fs) return false;
@@ -118,24 +155,19 @@ export class WebGLRendererService {
 
     gl.useProgram(this.program);
 
-    // Get attribute/uniform locations
     this.positionLoc = gl.getAttribLocation(this.program, 'a_position');
     this.radiusLoc = gl.getAttribLocation(this.program, 'a_radius');
     this.colorLoc = gl.getAttribLocation(this.program, 'a_color');
-    this.seedOffsetLoc = gl.getAttribLocation(this.program, 'a_seedOffset');
+    this.shapeTypeLoc = gl.getAttribLocation(this.program, 'a_shapeType');
+    this.highlightLoc = gl.getAttribLocation(this.program, 'a_highlight');
     this.resolutionLoc = gl.getUniformLocation(this.program, 'u_resolution');
     this.seedScaleLoc = gl.getUniformLocation(this.program, 'u_seedScale');
-    this.highlightLoc = gl.getUniformLocation(this.program, 'u_highlight');
     this.timeLoc = gl.getUniformLocation(this.program, 'u_time');
 
-    // Enable blending
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    // Set viewport
     this.resize(canvas);
-
-    // Calculate pit positions
     this.calculatePitPositions();
 
     return true;
@@ -157,25 +189,60 @@ export class WebGLRendererService {
     this.hoveredPit = index;
   }
 
+  private getSeedClusterOffset(index: number, total: number, radius: number): { x: number; y: number } {
+    if (total === 0) return { x: 0, y: 0 };
+
+    const pattern = WebGLRendererService.SEED_PATTERNS[total];
+    if (pattern && index < pattern.length) {
+      const [px, py] = pattern[index];
+      // Tiny jitter so identical counts don't look perfectly identical
+      const jitter = 0.08;
+      const jx = Math.sin(index * 17.7 + total * 3.1) * jitter;
+      const jy = Math.cos(index * 23.3 + total * 5.7) * jitter;
+      return {
+        x: (px + jx) * radius * 2.0,
+        y: (py + jy) * radius * 2.0
+      };
+    }
+
+    // Fallback: ring packing for counts > 12
+    const rings = [6, 12, 18, 24, 30];
+    let ring = 0;
+    let seedsSoFar = 1;
+    while (ring < rings.length && index >= seedsSoFar + rings[ring]) {
+      seedsSoFar += rings[ring];
+      ring++;
+    }
+
+    const idxInRing = index - seedsSoFar;
+    const countInRing = (ring < rings.length) ? rings[ring] : 30;
+    const goldenAngle = 2.39996; // ~137.5 degrees in radians
+    const angle = idxInRing * goldenAngle;
+    const ringRadius = (ring + 1) * radius * 1.5;
+
+    return {
+      x: Math.cos(angle) * ringRadius,
+      y: Math.sin(angle) * ringRadius
+    };
+  }
+
   render(): void {
     const gl = this.gl;
     const state = this.game.state();
 
-    // Clear
-    gl.clearColor(0.102, 0.071, 0.043, 1.0); // #1A120B
+    // Dark background
+    gl.clearColor(0.102, 0.071, 0.043, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     gl.useProgram(this.program);
 
-    // Set uniforms
     gl.uniform2f(this.resolutionLoc, this.canvasWidth, this.canvasHeight);
     gl.uniform1f(this.seedScaleLoc, Math.min(window.devicePixelRatio, 2));
     gl.uniform1f(this.timeLoc, (performance.now() - this.startTime) / 1000);
 
-    // Build instance data
     const instances: number[] = [];
 
-    // Render pits (background circles)
+    // === PIT BACKGROUNDS ===
     state.pits.forEach((seedCount, pitIndex) => {
       const pos = this.pitPositions[pitIndex];
       if (!pos) return;
@@ -183,59 +250,51 @@ export class WebGLRendererService {
       const isStore = pitIndex === 6 || pitIndex === 13;
       const isHighlighted = this.hoveredPit === pitIndex && this.game.canPlay(pitIndex);
 
-      // Pit background
+      // Dark bowl colors — clearly visible against background but dark enough for seeds to pop
+      const r = isStore ? 0.28 : 0.22;
+      const g = isStore ? 0.18 : 0.14;
+      const b = isStore ? 0.11 : 0.09;
+
       instances.push(
         pos.x, pos.y,
         pos.radius,
-        isStore ? 0.42 : 0.29, isStore ? 0.26 : 0.17, isStore ? 0.15 : 0.10, // board colors
-        0.0, // not a seed
+        r, g, b,
+        isStore ? 2.0 : 0.0, // shapeType: 2=store, 0=pit
         isHighlighted ? 1.0 : 0.0
       );
     });
 
-    // Render seeds
+    // === SEEDS ===
     state.pits.forEach((seedCount, pitIndex) => {
       const pos = this.pitPositions[pitIndex];
       if (!pos || seedCount === 0) return;
 
       const isP1 = pitIndex <= 6;
-      const baseColor = isP1 ? [0.8, 0.65, 0.1] : [0.55, 0.55, 0.55];
-      const isStore = pitIndex === 6 || pitIndex === 13;
-      const maxSeedsPerRow = isStore ? 8 : 4;
-      const seedRadius = pos.radius * 0.12;
+      // Much brighter seed colors for strong contrast
+      const baseColor = isP1 ? [0.98, 0.88, 0.18] : [0.92, 0.92, 0.96];
+      const seedRadius = pos.radius * 0.14;
 
       for (let i = 0; i < seedCount; i++) {
-        // Arrange seeds in a grid within the pit
-        const row = Math.floor(i / maxSeedsPerRow);
-        const col = i % maxSeedsPerRow;
-        const offsetX = (col - (maxSeedsPerRow - 1) / 2) * seedRadius * 2.5;
-        const offsetY = (row - Math.floor((seedCount - 1) / maxSeedsPerRow) / 2) * seedRadius * 2.5;
-
-        // Add slight random variation for natural look
-        const randomX = Math.sin(i * 13.7 + pitIndex) * seedRadius * 0.3;
-        const randomY = Math.cos(i * 17.3 + pitIndex) * seedRadius * 0.3;
-
+        const offset = this.getSeedClusterOffset(i, seedCount, seedRadius);
         instances.push(
-          pos.x + offsetX + randomX,
-          pos.y + offsetY + randomY,
+          pos.x + offset.x,
+          pos.y + offset.y,
           seedRadius,
           baseColor[0], baseColor[1], baseColor[2],
-          i / seedCount,
-          0.0
+          1.0, // shapeType: seed
+          0.0  // no highlight
         );
       }
     });
 
     if (instances.length === 0) return;
 
-    // Create buffer
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instances), gl.DYNAMIC_DRAW);
 
     const stride = 8 * Float32Array.BYTES_PER_ELEMENT;
 
-    // Setup attributes
     gl.enableVertexAttribArray(this.positionLoc);
     gl.vertexAttribPointer(this.positionLoc, 2, gl.FLOAT, false, stride, 0);
 
@@ -245,19 +304,16 @@ export class WebGLRendererService {
     gl.enableVertexAttribArray(this.colorLoc);
     gl.vertexAttribPointer(this.colorLoc, 3, gl.FLOAT, false, stride, 3 * Float32Array.BYTES_PER_ELEMENT);
 
-    gl.enableVertexAttribArray(this.seedOffsetLoc);
-    gl.vertexAttribPointer(this.seedOffsetLoc, 1, gl.FLOAT, false, stride, 6 * Float32Array.BYTES_PER_ELEMENT);
+    gl.enableVertexAttribArray(this.shapeTypeLoc);
+    gl.vertexAttribPointer(this.shapeTypeLoc, 1, gl.FLOAT, false, stride, 6 * Float32Array.BYTES_PER_ELEMENT);
 
-    // Extra attribute for highlight (packed into the last float)
-    // Actually we'll use the seedOffset for highlight info when radius is large (pit)
-    // Simplified: we'll just draw pits first, then seeds
+    gl.enableVertexAttribArray(this.highlightLoc);
+    gl.vertexAttribPointer(this.highlightLoc, 1, gl.FLOAT, false, stride, 7 * Float32Array.BYTES_PER_ELEMENT);
 
     gl.drawArrays(gl.POINTS, 0, instances.length / 8);
   }
 
-  /** Convert screen coordinates to pit index, or -1 */
   screenToPit(screenX: number, screenY: number): number {
-    // screenY is from top, but our positions are from top too
     for (let i = 0; i < this.pitPositions.length; i++) {
       const p = this.pitPositions[i];
       const dx = screenX - p.x;
@@ -276,8 +332,10 @@ export class WebGLRendererService {
     const boardW = w - margin * 2;
     const boardH = h * 0.6;
     const pitRadius = Math.min(boardW / 8, boardH / 4) * 0.38;
-    const storeW = pitRadius * 2.2;
-    const storeH = boardH * 0.8;
+
+    // Stores are now much bigger ovals
+    const storeW = pitRadius * 3.8;
+    const storeRadius = storeW * 0.5;
 
     const startX = margin + storeW + (boardW - storeW * 2) / 7;
     const spacing = (boardW - storeW * 2) / 6;
@@ -298,7 +356,7 @@ export class WebGLRendererService {
     this.pitPositions.push({
       x: w - margin - storeW / 2,
       y: centerY,
-      radius: storeW * 0.45
+      radius: storeRadius
     });
 
     // P2 regular pits (top row, right to left): indices 7-12
@@ -314,7 +372,7 @@ export class WebGLRendererService {
     this.pitPositions.push({
       x: margin + storeW / 2,
       y: centerY,
-      radius: storeW * 0.45
+      radius: storeRadius
     });
   }
 
