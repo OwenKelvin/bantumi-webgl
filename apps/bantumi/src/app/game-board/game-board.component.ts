@@ -130,11 +130,11 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
 
     const pitIndex = this.renderer.screenToPit(x, y);
     if (pitIndex >= 0) {
+      const preMovePits = [...this.game.state().pits];
       const result = this.game.sow(pitIndex);
       if (result) {
-        // Trigger a brief animation state
         this.game.setAnimating(true);
-        setTimeout(() => this.game.setAnimating(false), 400);
+        this.renderer.startSowAnimation(preMovePits, result.steps, result.captures);
       }
     }
   }

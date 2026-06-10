@@ -96,6 +96,21 @@ const FRAGMENT_SHADER = `
   }
 `;
 
+interface FlyingSeed {
+  x: number;
+  y: number;
+  color: [number, number, number];
+  radius: number;
+}
+
+interface AnimationState {
+  preMovePits: number[];
+  steps: number[];
+  captures: number[];
+  startTime: number;
+  hopDuration: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class WebGLRendererService {
   private game = inject(BantumiGameService);
@@ -117,6 +132,7 @@ export class WebGLRendererService {
 
   private pitPositions: { x: number; y: number; radius: number }[] = [];
   private hoveredPit: number = -1;
+  private animation: AnimationState | null = null;
 
   // Dice-like cluster patterns for seed counts 1-12
   private static readonly SEED_PATTERNS: Record<number, [number, number][]> = {
@@ -189,13 +205,26 @@ export class WebGLRendererService {
     this.hoveredPit = index;
   }
 
+  startSowAnimation(preMovePits: number[], steps: number[], captures: number[]): void {
+    this.animation = {
+      preMovePits,
+      steps,
+      captures,
+      startTime: performance.now(),
+      hopDuration: 200
+    };
+  }
+
+  private easeInOut(t: number): number {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
   private getSeedClusterOffset(index: number, total: number, radius: number): { x: number; y: number } {
     if (total === 0) return { x: 0, y: 0 };
 
     const pattern = WebGLRendererService.SEED_PATTERNS[total];
     if (pattern && index < pattern.length) {
       const [px, py] = pattern[index];
-      // Tiny jitter so identical counts don't look perfectly identical
       const jitter = 0.08;
       const jx = Math.sin(index * 17.7 + total * 3.1) * jitter;
       const jy = Math.cos(index * 23.3 + total * 5.7) * jitter;
@@ -205,7 +234,6 @@ export class WebGLRendererService {
       };
     }
 
-    // Fallback: ring packing for counts > 12
     const rings = [6, 12, 18, 24, 30];
     let ring = 0;
     let seedsSoFar = 1;
@@ -215,8 +243,7 @@ export class WebGLRendererService {
     }
 
     const idxInRing = index - seedsSoFar;
-    const countInRing = (ring < rings.length) ? rings[ring] : 30;
-    const goldenAngle = 2.39996; // ~137.5 degrees in radians
+    const goldenAngle = 2.39996;
     const angle = idxInRing * goldenAngle;
     const ringRadius = (ring + 1) * radius * 1.5;
 
@@ -226,9 +253,131 @@ export class WebGLRendererService {
     };
   }
 
+  private computeVisualState(): { pits: number[]; flying: FlyingSeed[] } {
+    const gameState = this.game.state();
+    if (!this.animation) {
+      return { pits: gameState.pits, flying: [] };
+    }
+
+    const { preMovePits, steps, captures, startTime, hopDuration } = this.animation;
+    const numSeeds = steps.length - 1;
+    const sowDuration = numSeeds * hopDuration;
+    const elapsed = performance.now() - startTime;
+    const isP1 = steps[0] <= 6;
+    const baseColor: [number, number, number] = isP1 ? [0.98, 0.88, 0.18] : [0.92, 0.92, 0.96];
+
+    if (elapsed < sowDuration) {
+      // ===== SOW PHASE: seeds travel as a cluster, dropping one per pit =====
+      const H = Math.floor(elapsed / hopDuration);
+      const progress = (elapsed % hopDuration) / hopDuration;
+
+      const visualPits = [...preMovePits];
+      visualPits[steps[0]] = 0; // source emptied
+
+      for (let h = 1; h <= H; h++) {
+        visualPits[steps[h]]++;
+      }
+
+      const flying: FlyingSeed[] = [];
+      const carrying = numSeeds - H;
+
+      if (carrying > 0 && H < steps.length - 1) {
+        const fromPos = this.pitPositions[steps[H]];
+        const toPos = this.pitPositions[steps[H + 1]];
+
+        if (fromPos && toPos) {
+          const eased = this.easeInOut(progress);
+          const handX = fromPos.x + (toPos.x - fromPos.x) * eased;
+          const handY = fromPos.y + (toPos.y - fromPos.y) * eased;
+
+          const seedRadius = fromPos.radius * 0.14;
+          const clusterSpread = seedRadius * 2.8;
+
+          for (let i = 0; i < carrying; i++) {
+            const angle = i * 2.39996 + H * 1.7;
+            const dist = Math.sqrt(i / Math.max(carrying, 1)) * clusterSpread;
+            flying.push({
+              x: handX + Math.cos(angle) * dist,
+              y: handY + Math.sin(angle) * dist,
+              color: baseColor,
+              radius: seedRadius * 1.1
+            });
+          }
+        }
+      }
+
+      return { pits: visualPits, flying };
+    }
+
+    // ===== CAPTURE PHASE (optional) =====
+    const captureDuration = 350;
+    if (elapsed < sowDuration + captureDuration && captures.length > 0) {
+      const capElapsed = elapsed - sowDuration;
+      const capProgress = Math.min(capElapsed / captureDuration, 1.0);
+      const eased = this.easeInOut(capProgress);
+
+      // Build post-sow state
+      const visualPits = [...preMovePits];
+      visualPits[steps[0]] = 0;
+      for (let h = 1; h < steps.length; h++) {
+        visualPits[steps[h]]++;
+      }
+
+      const lastPit = captures[0];
+      const oppositePit = captures[1];
+      const storeIndex = isP1 ? 6 : 13;
+
+      // Remember how many seeds we're capturing before zeroing
+      const seedsFromOpposite = visualPits[oppositePit];
+      const totalCaptures = 1 + seedsFromOpposite;
+
+      // Update visual counts (seeds are in transit)
+      visualPits[lastPit]--;
+      visualPits[oppositePit] = 0;
+
+      const flying: FlyingSeed[] = [];
+      const fromLast = this.pitPositions[lastPit];
+      const fromOpp = this.pitPositions[oppositePit];
+      const toStore = this.pitPositions[storeIndex];
+
+      if (fromLast && fromOpp && toStore) {
+        const seedRadius = fromLast.radius * 0.14;
+
+        // Seed from lastPit
+        flying.push({
+          x: fromLast.x + (toStore.x - fromLast.x) * eased,
+          y: fromLast.y + (toStore.y - fromLast.y) * eased,
+          color: baseColor,
+          radius: seedRadius * 1.1
+        });
+
+        // Seeds from oppositePit (spread out for visual clarity)
+        for (let i = 0; i < seedsFromOpposite; i++) {
+          const angle = i * 2.39996 + 4.0;
+          const spread = seedRadius * 1.8;
+          const startX = fromOpp.x + Math.cos(angle) * spread;
+          const startY = fromOpp.y + Math.sin(angle) * spread;
+          flying.push({
+            x: startX + (toStore.x - startX) * eased,
+            y: startY + (toStore.y - startY) * eased,
+            color: baseColor,
+            radius: seedRadius * 1.1
+          });
+        }
+      }
+
+      return { pits: visualPits, flying };
+    }
+
+    // Animation complete
+    this.animation = null;
+    this.game.setAnimating(false);
+    return { pits: gameState.pits, flying: [] };
+  }
+
   render(): void {
     const gl = this.gl;
-    const state = this.game.state();
+    const { pits: visualPits, flying } = this.computeVisualState();
 
     // Dark background
     gl.clearColor(0.102, 0.071, 0.043, 1.0);
@@ -243,14 +392,13 @@ export class WebGLRendererService {
     const instances: number[] = [];
 
     // === PIT BACKGROUNDS ===
-    state.pits.forEach((seedCount, pitIndex) => {
+    visualPits.forEach((seedCount, pitIndex) => {
       const pos = this.pitPositions[pitIndex];
       if (!pos) return;
 
       const isStore = pitIndex === 6 || pitIndex === 13;
       const isHighlighted = this.hoveredPit === pitIndex && this.game.canPlay(pitIndex);
 
-      // Dark bowl colors — clearly visible against background but dark enough for seeds to pop
       const r = isStore ? 0.28 : 0.22;
       const g = isStore ? 0.18 : 0.14;
       const b = isStore ? 0.11 : 0.09;
@@ -259,18 +407,17 @@ export class WebGLRendererService {
         pos.x, pos.y,
         pos.radius,
         r, g, b,
-        isStore ? 2.0 : 0.0, // shapeType: 2=store, 0=pit
+        isStore ? 2.0 : 0.0,
         isHighlighted ? 1.0 : 0.0
       );
     });
 
-    // === SEEDS ===
-    state.pits.forEach((seedCount, pitIndex) => {
+    // === STATIC SEEDS ===
+    visualPits.forEach((seedCount, pitIndex) => {
       const pos = this.pitPositions[pitIndex];
       if (!pos || seedCount === 0) return;
 
       const isP1 = pitIndex <= 6;
-      // Much brighter seed colors for strong contrast
       const baseColor = isP1 ? [0.98, 0.88, 0.18] : [0.92, 0.92, 0.96];
       const seedRadius = pos.radius * 0.14;
 
@@ -281,11 +428,22 @@ export class WebGLRendererService {
           pos.y + offset.y,
           seedRadius,
           baseColor[0], baseColor[1], baseColor[2],
-          1.0, // shapeType: seed
-          0.0  // no highlight
+          1.0,
+          0.0
         );
       }
     });
+
+    // === FLYING SEEDS (animation) ===
+    for (const seed of flying) {
+      instances.push(
+        seed.x, seed.y,
+        seed.radius,
+        seed.color[0], seed.color[1], seed.color[2],
+        1.0,
+        0.0
+      );
+    }
 
     if (instances.length === 0) return;
 
@@ -333,7 +491,6 @@ export class WebGLRendererService {
     const boardH = h * 0.6;
     const pitRadius = Math.min(boardW / 8, boardH / 4) * 0.38;
 
-    // Stores are now much bigger ovals
     const storeW = pitRadius * 3.8;
     const storeRadius = storeW * 0.5;
 
@@ -343,7 +500,6 @@ export class WebGLRendererService {
 
     this.pitPositions = [];
 
-    // P1 regular pits (bottom row): indices 0-5
     for (let i = 0; i < 6; i++) {
       this.pitPositions.push({
         x: startX + i * spacing,
@@ -352,14 +508,12 @@ export class WebGLRendererService {
       });
     }
 
-    // P1 store (right): index 6
     this.pitPositions.push({
       x: w - margin - storeW / 2,
       y: centerY,
       radius: storeRadius
     });
 
-    // P2 regular pits (top row, right to left): indices 7-12
     for (let i = 0; i < 6; i++) {
       this.pitPositions.push({
         x: startX + (5 - i) * spacing,
@@ -368,7 +522,6 @@ export class WebGLRendererService {
       });
     }
 
-    // P2 store (left): index 13
     this.pitPositions.push({
       x: margin + storeW / 2,
       y: centerY,
