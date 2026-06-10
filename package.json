@@ -3,7 +3,8 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "serve": "pnpm nx serve svg-tutorial"
+    "serve": "pnpm nx serve svg-tutorial",
+    "serve:bantumi": "pnpm nx serve bantumi -- --port 4202"
   },
   "private": true,
   "dependencies": {
