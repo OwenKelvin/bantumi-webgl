@@ -486,42 +486,54 @@ export class WebGLRendererService {
   private calculatePitPositions(): void {
     const w = this.canvasWidth;
     const h = this.canvasHeight;
-    const margin = Math.min(w, h) * 0.08;
-    const boardW = w - margin * 2;
-    const boardH = h * 0.6;
-    const pitRadius = Math.min(boardW / 8, boardH / 4) * 0.38;
+    const margin = Math.min(w, h) * 0.12;
+    const availableW = w - margin * 2;
+    const boardH = h * 0.55;
 
-    const storeW = pitRadius * 3.8;
+    // Store width relative to pit radius (smaller than before to prevent clipping)
+    const storeWRatio = 2.8;
+    // pitRadius must leave room for stores + 6 evenly-spaced pits
+    // Constraint: margin >= storeW/2 * 0.7  (point sprite overshoot on high-DPI)
+    // So: pitRadius <= margin / (storeWRatio * 0.35) = margin / 0.98
+    const pitRadius = Math.min(availableW / 10, boardH / 3.8) * 0.42;
+
+    const storeW = pitRadius * storeWRatio;
     const storeRadius = storeW * 0.5;
 
-    const startX = margin + storeW + (boardW - storeW * 2) / 7;
-    const spacing = (boardW - storeW * 2) / 6;
+    // 6 equal segments between the inner edges of the two stores
+    const regularPitAreaW = availableW - storeW * 2;
+    const spacing = regularPitAreaW / 6;
+    const startX = margin + storeW + spacing / 2;
     const centerY = h / 2;
 
     this.pitPositions = [];
 
+    // P1 regular pits (bottom row): indices 0-5
     for (let i = 0; i < 6; i++) {
       this.pitPositions.push({
         x: startX + i * spacing,
-        y: centerY + pitRadius * 1.2,
+        y: centerY + pitRadius * 1.15,
         radius: pitRadius
       });
     }
 
+    // P1 store (right): index 6
     this.pitPositions.push({
       x: w - margin - storeW / 2,
       y: centerY,
       radius: storeRadius
     });
 
+    // P2 regular pits (top row, right to left): indices 7-12
     for (let i = 0; i < 6; i++) {
       this.pitPositions.push({
         x: startX + (5 - i) * spacing,
-        y: centerY - pitRadius * 1.2,
+        y: centerY - pitRadius * 1.15,
         radius: pitRadius
       });
     }
 
+    // P2 store (left): index 13
     this.pitPositions.push({
       x: margin + storeW / 2,
       y: centerY,

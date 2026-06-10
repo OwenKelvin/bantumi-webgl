@@ -57,5 +57,7 @@ export class SlideThumbnails {
     { id: 'components', title: 'SVG Components' },
     { id: 'animation', title: 'Animation' },
     { id: 'gradient', title: 'Gradient SVG' },
+    { id: 'webgl', title: 'WebGL Basics' },
+    { id: 'coming-soon', title: 'Coming Soon' },
   ];
 }

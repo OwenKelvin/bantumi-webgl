@@ -15,7 +15,7 @@ interface GradientStop {
   standalone: true,
   imports: [SlideLayout, CodeBlock],
   template: `
-    <app-slide-layout title="Gradient SVG" subtitle="Transforming flat SVGs into vibrant gradients" concept="Advanced">
+    <app-slide-layout title="Gradient SVG" subtitle="Transforming flat SVGs into vibrant gradients" concept="Basic">
       <div class="flex-1 grid grid-cols-2 gap-8 min-h-0">
         <!-- Demo Panel -->
         <div class="flex flex-col gap-4">

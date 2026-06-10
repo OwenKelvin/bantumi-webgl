@@ -9,7 +9,7 @@ import { BRAND_SVG } from '../../data/brand-svg.data';
   standalone: true,
   imports: [SlideLayout, CodeBlock],
   template: `
-    <app-slide-layout title="Inline SVG" subtitle="Embedding SVG directly in Angular templates" concept="Basics">
+    <app-slide-layout title="Inline SVG" subtitle="Embedding SVG directly in Angular templates" concept="Basic">
       <div class="flex-1 grid grid-cols-2 gap-8 min-h-0">
         <!-- Demo Panel -->
         <div class="flex flex-col gap-4">

@@ -8,7 +8,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
   standalone: true,
   imports: [SlideLayout, CodeBlock],
   template: `
-    <app-slide-layout title="SVG Animation" subtitle="CSS transitions, @keyframes, and dynamic animations" concept="Animation">
+    <app-slide-layout title="SVG Animation" subtitle="CSS transitions, @keyframes, and dynamic animations" concept="Basic">
       <div class="flex-1 grid grid-cols-2 gap-8 min-h-0">
         <!-- Demo Panel -->
         <div class="flex flex-col gap-4">

@@ -8,7 +8,7 @@ import { BRAND_SVG } from '../../data/brand-svg.data';
   standalone: true,
   imports: [SlideLayout],
   template: `
-    <app-slide-layout title="SVG in Angular" subtitle="Mastering Scalable Vector Graphics" concept="Introduction">
+    <app-slide-layout title="Web Graphics Development" subtitle="From SVG Basics to WebGL & Beyond" concept="Basic">
       <div class="flex-1 flex flex-col items-center justify-center gap-8">
         <!-- Large Animated Brand SVG -->
         <div 

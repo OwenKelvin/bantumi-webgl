@@ -50,7 +50,7 @@ export class BrandSvgComponent {
   standalone: true,
   imports: [SlideLayout, CodeBlock, BrandSvgComponent, UpperCasePipe],
   template: `
-    <app-slide-layout title="SVG Components" subtitle="Reusable, encapsulated SVG components with Input" concept="Components">
+    <app-slide-layout title="SVG Components" subtitle="Reusable, encapsulated SVG components with Input" concept="Basic">
       <div class="flex-1 grid grid-cols-2 gap-8 min-h-0">
         <!-- Demo Panel -->
         <div class="flex flex-col gap-4">

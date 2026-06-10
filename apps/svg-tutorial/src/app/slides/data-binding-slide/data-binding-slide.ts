@@ -9,7 +9,7 @@ import { BRAND_SVG } from '../../data/brand-svg.data';
   standalone: true,
   imports: [SlideLayout, CodeBlock],
   template: `
-    <app-slide-layout title="Data Binding" subtitle="Dynamic attributes, styles, and classes on SVG elements" concept="Reactivity">
+    <app-slide-layout title="Data Binding" subtitle="Dynamic attributes, styles, and classes on SVG elements" concept="Basic">
       <div class="flex-1 grid grid-cols-2 gap-8 min-h-0">
         <!-- Demo Panel -->
         <div class="flex flex-col gap-4">
