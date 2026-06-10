@@ -1,3 +1,17 @@
-import { Route } from '@angular/router';
+import { Routes } from '@angular/router';
+import { TitleSlide } from './slides/title-slide/title-slide';
+import { InlineSvgSlide } from './slides/inline-svg-slide/inline-svg-slide';
+import { DataBindingSlide } from './slides/data-binding-slide/data-binding-slide';
+import { SvgComponentsSlide } from './slides/svg-components-slide/svg-components-slide';
+import { AnimationSlide } from './slides/animation-slide/animation-slide';
+import { GradientSvgSlide } from './slides/gradient-svg-slide/gradient-svg-slide';
 
-export const appRoutes: Route[] = [];
+export const appRoutes: Routes = [
+  { path: '', redirectTo: 'slide/1', pathMatch: 'full' },
+  { path: 'slide/1', component: TitleSlide },
+  { path: 'slide/2', component: InlineSvgSlide },
+  { path: 'slide/3', component: DataBindingSlide },
+  { path: 'slide/4', component: SvgComponentsSlide },
+  { path: 'slide/5', component: AnimationSlide },
+  { path: 'slide/6', component: GradientSvgSlide },
+];

@@ -1,1 +1,359 @@
-/* You can add global styles to this file, and also import other style files */
+@use 'tailwindcss';
+
+/* ==============================================
+   EQUITY DESIGN SYSTEM TOKENS
+   Dark Mode-First Presentation Theme
+   ============================================== */
+
+@theme {
+  /* Screen / Background */
+  --color-screen: #221F1F;
+  --color-screen-variant: #3A3B3C;
+
+  /* Text */
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #E9EAEA;
+  --color-text-tertiary: #D3D4D5;
+  --color-text-inverse: #221F1F;
+  --color-text-brand: #FF8583;
+  --color-text-disabled: #D3D4D5;
+
+  /* Brand (Equity Brown) */
+  --color-brand: #FF8583;
+  --color-brand-hover: #C87F7F;
+  --color-brand-light: #A32A29;
+  --color-brand-dark: #621919;
+
+  /* Surface */
+  --color-surface-primary: #221F1F;
+  --color-surface-secondary: #58595B;
+  --color-surface-tertiary: #3A3B3C;
+  --color-surface-brand: #FF8583;
+  --color-surface-brand-variant: #4E2A24;
+
+  /* Border */
+  --color-border-primary: #58595B;
+  --color-border-secondary: #757679;
+  --color-border-brand: #FF8583;
+  --color-border-focus: #F7F7F7;
+
+  /* Status */
+  --color-success: #71D128;
+  --color-warning: #F19438;
+  --color-error: #FF5537;
+  --color-neutral: #E9EAEA;
+
+  /* Overlay */
+  --color-overlay-dim: rgba(34, 31, 31, 0.4);
+  --color-overlay-hover: rgba(34, 31, 31, 0.2);
+}
+
+/* ==============================================
+   BASE STYLES
+   ============================================== */
+
+html, body {
+  background-color: var(--color-screen);
+  color: var(--color-text-primary);
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ==============================================
+   SLIDE TRANSITIONS (animate.enter / animate.leave)
+   ============================================== */
+
+@keyframes zoom-enter {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes zoom-leave {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.05);
+    opacity: 0;
+  }
+}
+
+.slide-enter {
+  animation: zoom-enter 450ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.slide-leave {
+  animation: zoom-leave 300ms ease-in forwards;
+}
+
+/* ==============================================
+   PRISMJS THEME (Standard Dark - Okaidia base)
+   Customized with Equity tokens
+   ============================================== */
+
+code[class*="language-"],
+pre[class*="language-"] {
+  color: var(--color-text-secondary);
+  background: none;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 13px;
+  text-align: left;
+  white-space: pre;
+  word-spacing: normal;
+  word-break: normal;
+  word-wrap: normal;
+  line-height: 1.6;
+  tab-size: 2;
+  hyphens: none;
+}
+
+pre[class*="language-"] {
+  padding: 1.25rem;
+  margin: 0;
+  overflow: auto;
+  border-radius: 0.5rem;
+  background: var(--color-surface-tertiary);
+  border: 1px solid var(--color-border-primary);
+}
+
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: #757679;
+}
+
+.token.punctuation {
+  color: var(--color-text-tertiary);
+}
+
+.token.property,
+.token.tag,
+.token.constant,
+.token.symbol,
+.token.deleted {
+  color: var(--color-brand);
+}
+
+.token.boolean,
+.token.number {
+  color: var(--color-warning);
+}
+
+.token.selector,
+.token.attr-name,
+.token.string,
+.token.char,
+.token.builtin,
+.token.inserted {
+  color: var(--color-success);
+}
+
+.token.operator,
+.token.entity,
+.token.url,
+.language-css .token.string,
+.style .token.string {
+  color: var(--color-text-secondary);
+}
+
+.token.atrule,
+.token.attr-value,
+.token.keyword {
+  color: #C792EA;
+}
+
+.token.function,
+.token.class-name {
+  color: #82AAFF;
+}
+
+.token.regex,
+.token.important,
+.token.variable {
+  color: var(--color-warning);
+}
+
+/* ==============================================
+   SVG INTERACTIVE STYLES
+   ============================================== */
+
+.svg-interactive path {
+  transition: fill 300ms ease, transform 300ms ease, stroke-width 300ms ease;
+  cursor: pointer;
+}
+
+.svg-interactive path:hover {
+  filter: brightness(1.2);
+}
+
+/* ==============================================
+   STAGGERED ANIMATION UTILITIES
+   ============================================== */
+
+.stagger-1 { animation-delay: 0.05s; }
+.stagger-2 { animation-delay: 0.10s; }
+.stagger-3 { animation-delay: 0.15s; }
+.stagger-4 { animation-delay: 0.20s; }
+.stagger-5 { animation-delay: 0.25s; }
+.stagger-6 { animation-delay: 0.30s; }
+.stagger-7 { animation-delay: 0.35s; }
+.stagger-8 { animation-delay: 0.40s; }
+
+/* ==============================================
+   SCROLLBAR STYLING
+   ============================================== */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-surface-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-primary);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-secondary);
+}
+
+/* ==============================================
+   ANIMATION KEYFRAMES FOR SVG DEMOS
+   ============================================== */
+
+@keyframes draw-path {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pulse-scale {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+}
+
+@keyframes rotate-360 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: draw-path 2s ease-in-out forwards;
+}
+
+.animate-pulse {
+  animation: pulse-scale 1.5s ease-in-out infinite;
+}
+
+.animate-rotate {
+  animation: rotate-360 4s linear infinite;
+  transform-origin: center;
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.6s ease-out forwards;
+  opacity: 0;
+}
+
+/* ==============================================
+   CODE BLOCK DIFF STYLES
+   ============================================== */
+
+.code-diff-added {
+  background-color: rgba(113, 209, 40, 0.15);
+  border-left: 3px solid var(--color-success);
+}
+
+.code-diff-removed {
+  background-color: rgba(255, 85, 55, 0.15);
+  border-left: 3px solid var(--color-error);
+}
+
+/* ==============================================
+   GRADIENT CUSTOMIZER SLIDER
+   ============================================== */
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-border-primary);
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-brand);
+  cursor: pointer;
+  border: 2px solid var(--color-text-primary);
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  background: var(--color-brand-hover);
+  transform: scale(1.1);
+}
+
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--color-border-primary);
+  border-radius: 8px;
+  cursor: pointer;
+  background: none;
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
