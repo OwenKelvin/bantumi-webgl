@@ -125,7 +125,7 @@ export class BantumiGameService {
     const nextName = s.playerNames[nextPlayer] || `Player ${nextPlayer}`;
     let message = isGameOver
       ? this.getWinnerMessage(scores)
-      : `${extraTurn ? 'Extra turn' : `${nextName}'s turn`}`;
+      : `${extraTurn ? `${nextName} gets another turn!` : `${nextName}'s turn`}`;
 
     this.state.set({
       ...s,

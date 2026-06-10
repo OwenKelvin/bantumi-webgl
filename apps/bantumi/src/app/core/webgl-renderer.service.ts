@@ -133,6 +133,7 @@ export class WebGLRendererService {
   private pitPositions: { x: number; y: number; radius: number }[] = [];
   private hoveredPit: number = -1;
   private animation: AnimationState | null = null;
+  private onAnimationComplete: (() => void) | null = null;
 
   // Dice-like cluster patterns for seed counts 1-12
   private static readonly SEED_PATTERNS: Record<number, [number, number][]> = {
@@ -205,14 +206,15 @@ export class WebGLRendererService {
     this.hoveredPit = index;
   }
 
-  startSowAnimation(preMovePits: number[], steps: number[], captures: number[]): void {
+  startSowAnimation(preMovePits: number[], steps: number[], captures: number[], onComplete?: () => void): void {
     this.animation = {
       preMovePits,
       steps,
       captures,
       startTime: performance.now(),
-      hopDuration: 200
+      hopDuration: 350
     };
+    this.onAnimationComplete = onComplete || null;
   }
 
   private easeInOut(t: number): number {
@@ -310,7 +312,7 @@ export class WebGLRendererService {
     }
 
     // ===== CAPTURE PHASE (optional) =====
-    const captureDuration = 350;
+    const captureDuration = 500;
     if (elapsed < sowDuration + captureDuration && captures.length > 0) {
       const capElapsed = elapsed - sowDuration;
       const capProgress = Math.min(capElapsed / captureDuration, 1.0);
@@ -372,6 +374,10 @@ export class WebGLRendererService {
     // Animation complete
     this.animation = null;
     this.game.setAnimating(false);
+    if (this.onAnimationComplete) {
+      this.onAnimationComplete();
+      this.onAnimationComplete = null;
+    }
     return { pits: gameState.pits, flying: [] };
   }
 

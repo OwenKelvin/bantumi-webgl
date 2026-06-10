@@ -29,3 +29,38 @@ canvas {
   display: block;
   outline: none;
 }
+
+/* Glitter text shimmer animation */
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pop-out {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.8); opacity: 0; }
+}
+
+.glitter-text {
+  background: linear-gradient(90deg, #FFD700 0%, #FFFFFF 40%, #FFD700 50%, #FFFFFF 60%, #FFD700 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 2s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.6)) drop-shadow(0 0 16px rgba(255, 215, 0, 0.3));
+}
+
+.glitter-text.pop-in {
+  animation: pop-in 0.4s ease-out forwards, shimmer 2s linear infinite;
+}
+
+.glitter-text.pop-out {
+  animation: pop-out 0.3s ease-in forwards;
+}
