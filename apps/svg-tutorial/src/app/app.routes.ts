@@ -7,6 +7,7 @@ import { AnimationSlide } from './slides/animation-slide/animation-slide';
 import { GradientSvgSlide } from './slides/gradient-svg-slide/gradient-svg-slide';
 import { MorphingSlide } from './slides/morphing-slide/morphing-slide';
 import { WebglSlide } from './slides/webgl-slide/webgl-slide';
+import { WebglMorphSlide } from './slides/webgl-morph-slide/webgl-morph-slide';
 import { ComingSoonSlide } from './slides/coming-soon-slide/coming-soon-slide';
 
 export const appRoutes: Routes = [
@@ -19,5 +20,6 @@ export const appRoutes: Routes = [
   { path: 'slide/6', component: MorphingSlide },
   { path: 'slide/7', component: GradientSvgSlide },
   { path: 'slide/8', component: WebglSlide },
-  { path: 'slide/9', component: ComingSoonSlide },
+  { path: 'slide/9', component: WebglMorphSlide },
+  { path: 'slide/10', component: ComingSoonSlide },
 ];

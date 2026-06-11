@@ -59,6 +59,7 @@ export class SlideThumbnails {
     { id: 'morphing', title: 'Morphing' },
     { id: 'gradient', title: 'Gradient SVG' },
     { id: 'webgl', title: 'WebGL Basics' },
+    { id: 'webgl-morph', title: 'WebGL Morph' },
     { id: 'coming-soon', title: 'Coming Soon' },
   ];
 }
