@@ -119,8 +119,7 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
 
       <!-- Notification Popup -->
       @if (showNotification()) {
-        <div class="absolute inset-0 flex items-center justify-center z-20 pointer-events-none"
-             (animationend)="showNotification.set(false)">
+        <div class="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
           <div class="glitter-text text-5xl font-bold tracking-wider pop-in"
                [class.text-[#FFD700]]="notificationType() === 'extra'"
                [class.text-[#FF8583]]="notificationType() === 'capture'"
@@ -346,7 +345,7 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
           if (this.game.isGameOver()) {
             const msg = this.game.message();
             const type = msg.includes('draw') ? 'draw' : 'win';
-            this.triggerNotification(msg, type);
+            this.triggerNotification(msg, type, 3000);
           } else if (captures.length > 0) {
             this.triggerNotification('Captured!', 'capture');
           }
@@ -370,10 +369,10 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
         this.notifiedGameOver = true;
         const msg = this.game.message();
         if (msg.includes('forfeit')) {
-          this.triggerNotification(msg, 'capture');
+          this.triggerNotification(msg, 'capture', 3000);
         } else {
           const type = msg.includes('draw') ? 'draw' : 'win';
-          this.triggerNotification(msg, type);
+          this.triggerNotification(msg, type, 3000);
         }
       }
       if (!isOver) {
@@ -488,7 +487,7 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
         if (this.game.isGameOver()) {
           const msg = this.game.message();
           const type = msg.includes('draw') ? 'draw' : 'win';
-          this.triggerNotification(msg, type);
+          this.triggerNotification(msg, type, 3000);
         } else if (result.captures.length > 0) {
           this.triggerNotification('Captured!', 'capture');
         } else if (result.extraTurn) {
@@ -500,7 +499,11 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private triggerNotification(text: string, type: 'extra' | 'capture' | 'win' | 'draw'): void {
+  private triggerNotification(
+    text: string,
+    type: 'extra' | 'capture' | 'win' | 'draw',
+    duration = 1000
+  ): void {
     if (this.notificationTimer) {
       clearTimeout(this.notificationTimer);
     }
@@ -510,7 +513,7 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
     this.notificationTimer = setTimeout(() => {
       this.showNotification.set(false);
       this.notificationTimer = null;
-    }, 4000);
+    }, duration);
   }
 
   onMouseMove(event: MouseEvent): void {

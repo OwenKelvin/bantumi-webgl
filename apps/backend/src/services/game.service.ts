@@ -316,7 +316,7 @@ export async function getActiveGameForPlayer(playerId: string): Promise<any | nu
   };
 }
 
-export async function forfeitGame(id: string, playerId?: string): Promise<GameState | null> {
+export async function forfeitGame(id: string, playerId?: string): Promise<{ state: GameState; winner: Player } | null> {
   const game = await getGame(id);
   if (!game || game.isGameOver) return null;
 
@@ -337,7 +337,6 @@ export async function forfeitGame(id: string, playerId?: string): Promise<GameSt
   const state: GameState = {
     ...game,
     isGameOver: true,
-    scores: { ...game.scores, [winner]: game.scores[winner] + 999 },
     message: `${game.playerNames[forfeiting]} forfeited. ${game.playerNames[winner]} wins!`,
     lastMove: game.lastMove,
   };
@@ -348,5 +347,5 @@ export async function forfeitGame(id: string, playerId?: string): Promise<GameSt
     WHERE id = ?
   `).run('completed', state.message, winner, id);
 
-  return state;
+  return { state, winner };
 }
