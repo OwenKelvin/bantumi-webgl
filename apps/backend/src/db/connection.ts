@@ -10,6 +10,7 @@ export function initDb(): void {
       player1_name TEXT NOT NULL,
       player2_name TEXT,
       player1_id TEXT,
+      player2_id TEXT,
       pits TEXT NOT NULL DEFAULT '[4,4,4,4,4,4,0,4,4,4,4,4,4,0]',
       current_player INTEGER NOT NULL DEFAULT 1,
       scores TEXT NOT NULL DEFAULT '{"1":0,"2":0}',
@@ -30,10 +31,18 @@ export function initDb(): void {
   `);
 
   // Migration: add player1_id if table exists from before this change
-  const colCheck = db.prepare(`
+  const p1Check = db.prepare(`
     SELECT COUNT(*) AS cnt FROM pragma_table_info('Games') WHERE name = 'player1_id'
   `).get() as { cnt: number };
-  if (colCheck.cnt === 0) {
+  if (p1Check.cnt === 0) {
     db.exec(`ALTER TABLE Games ADD COLUMN player1_id TEXT;`);
+  }
+
+  // Migration: add player2_id if table exists from before this change
+  const p2Check = db.prepare(`
+    SELECT COUNT(*) AS cnt FROM pragma_table_info('Games') WHERE name = 'player2_id'
+  `).get() as { cnt: number };
+  if (p2Check.cnt === 0) {
+    db.exec(`ALTER TABLE Games ADD COLUMN player2_id TEXT;`);
   }
 }

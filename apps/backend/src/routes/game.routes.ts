@@ -73,8 +73,9 @@ router.post('/:id/move', async (req, res) => {
 });
 
 router.post('/:id/forfeit', async (req, res) => {
+  const { playerId } = req.body;
   try {
-    const game = await forfeitGame(req.params.id);
+    const game = await forfeitGame(req.params.id, playerId);
     if (!game) return res.status(400).json({ error: 'Cannot forfeit game' });
     res.json(game);
   } catch (err) {

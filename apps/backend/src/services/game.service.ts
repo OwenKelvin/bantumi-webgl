@@ -146,7 +146,7 @@ export async function createGame(player1Name: string, player1Id?: string): Promi
 
 export async function getGames(status?: string, excludePlayer1Id?: string): Promise<any[]> {
   let sql = `
-    SELECT id, player1_name, player2_name, player1_id, status, current_player, scores, winner, message, updated_at
+    SELECT id, player1_name, player2_name, player1_id, player2_id, status, current_player, scores, winner, message, updated_at
     FROM Games
   `;
   const conditions: string[] = [];
@@ -171,6 +171,7 @@ export async function getGames(status?: string, excludePlayer1Id?: string): Prom
     player1Name: r.player1_name,
     player2Name: r.player2_name,
     player1Id: r.player1_id,
+    player2Id: r.player2_id,
     status: r.status,
     currentPlayer: r.current_player,
     scores: JSON.parse(r.scores),
@@ -207,10 +208,11 @@ export async function joinGame(id: string, player2Name: string, playerId?: strin
 
   db.prepare(`
     UPDATE Games
-    SET player2_name = ?, status = ?, pits = ?, scores = ?, message = ?
+    SET player2_name = ?, player2_id = ?, status = ?, pits = ?, scores = ?, message = ?
     WHERE id = ?
   `).run(
     state.playerNames[2],
+    playerId ?? null,
     'ongoing',
     JSON.stringify(state.pits),
     JSON.stringify(state.scores),
@@ -254,18 +256,19 @@ export async function makeMove(id: string, player: Player, pitIndex: number): Pr
 
 export async function getActiveGameForPlayer(playerId: string): Promise<any | null> {
   const row: any = db.prepare(`
-    SELECT id, player1_name, player2_name, player1_id, status, current_player, scores, winner, message, updated_at
+    SELECT id, player1_name, player2_name, player1_id, player2_id, status, current_player, scores, winner, message, updated_at
     FROM Games
-    WHERE player1_id = ? AND status IN ('waiting', 'ongoing')
+    WHERE (player1_id = ? OR player2_id = ?) AND status IN ('waiting', 'ongoing')
     ORDER BY updated_at DESC
     LIMIT 1
-  `).get(playerId);
+  `).get(playerId, playerId);
   if (!row) return null;
   return {
     id: row.id,
     player1Name: row.player1_name,
     player2Name: row.player2_name,
     player1Id: row.player1_id,
+    player2Id: row.player2_id,
     status: row.status,
     currentPlayer: row.current_player,
     scores: JSON.parse(row.scores),
@@ -275,12 +278,22 @@ export async function getActiveGameForPlayer(playerId: string): Promise<any | nu
   };
 }
 
-export async function forfeitGame(id: string): Promise<GameState | null> {
+export async function forfeitGame(id: string, playerId?: string): Promise<GameState | null> {
   const game = await getGame(id);
   if (!game || game.isGameOver) return null;
 
-  // Forfeiting player is always player 1 (host), so player 2 wins
-  const forfeiting = 1;
+  // Determine which player is forfeiting
+  const row: any = db.prepare('SELECT player1_id, player2_id FROM Games WHERE id = ?').get(id);
+  let forfeiting: Player;
+  if (row?.player1_id && row.player1_id === playerId) {
+    forfeiting = 1;
+  } else if (row?.player2_id && row.player2_id === playerId) {
+    forfeiting = 2;
+  } else {
+    // Fallback: if no playerId or unknown, assume player 1 forfeits
+    forfeiting = 1;
+  }
+
   const winner: Player = forfeiting === 1 ? 2 : 1;
 
   const state: GameState = {

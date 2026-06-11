@@ -74,7 +74,7 @@ export class GameNetworkService {
   }
 
   forfeitGame(gameId: string) {
-    return this.http.post<GameState>(`${API_URL}/games/${gameId}/forfeit`, {});
+    return this.http.post<GameState>(`${API_URL}/games/${gameId}/forfeit`, { playerId: this.playerId.playerId() });
   }
 
   private applyRemoteState(state: GameState): void {
