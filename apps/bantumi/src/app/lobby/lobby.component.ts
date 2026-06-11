@@ -5,6 +5,7 @@ import { DatePipe } from '@angular/common';
 import { GameNetworkService } from '../core/game-network.service';
 import { BantumiGameService } from '../core/bantumi-game.service';
 import { PlayerIdService } from '../core/player-id.service';
+import { generateAnimalName } from '../core/animal-names';
 
 @Component({
   selector: 'app-lobby',
@@ -211,7 +212,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
 
   createGame(): void {
     if (this.isLoading()) return;
-    const name = this.playerName() || 'Player 1';
+    const name = this.playerName().trim() || generateAnimalName();
     this.isLoading.set(true);
     this.network.createGame(name).subscribe({
       next: ({ id }) => {
@@ -276,7 +277,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
 
   joinGame(gameId: string): void {
     if (this.isLoading()) return;
-    const name = this.playerName() || 'Player 2';
+    const name = this.playerName().trim() || generateAnimalName();
     this.isLoading.set(true);
     this.network.joinGame(gameId, name).subscribe({
       next: (state) => {

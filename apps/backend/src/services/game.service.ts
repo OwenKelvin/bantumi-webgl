@@ -1,6 +1,34 @@
 import { randomUUID } from 'crypto';
 import { db } from '../db/connection';
 
+const ADJECTIVES = [
+  'fierce', 'cunning', 'brave', 'swift', 'mighty', 'sly', 'noble', 'wild',
+  'clever', 'bold', 'silent', 'proud', 'gentle', 'fierce', 'loyal', 'keen',
+  'sharp', 'steady', 'fearless', 'stealthy', 'vivid', 'grand', 'alert', 'daring',
+  'eager', 'fierce', 'gracious', 'happy', 'jolly', 'kind', 'lively', 'merry',
+  'nice', 'plucky', 'quick', 'ready', 'super', 'tough', 'upbeat', 'valiant',
+  'witty', 'zesty', 'agile', 'bright', 'calm', 'elegant', 'fancy', 'glorious',
+  'heroic', 'icy', 'jumpy', 'magic', 'nifty', 'orange', 'playful', 'quirky',
+  'royal', 'sunny', 'tiny', 'unique', 'vast', 'warm', 'young', 'zealous',
+];
+
+const ANIMALS = [
+  'lion', 'fox', 'eagle', 'wolf', 'bear', 'tiger', 'hawk', 'shark',
+  'dragon', 'panther', 'falcon', 'cobra', 'buffalo', 'cheetah', 'jaguar',
+  'rhino', 'hippo', 'moose', 'elk', 'stag', 'ram', 'goat', 'camel',
+  'llama', 'panda', 'koala', 'sloth', 'lemur', 'otter', 'seal', 'walrus',
+  'orca', 'whale', 'dolphin', 'raven', 'crow', 'owl', 'bat', 'rat',
+  'toad', 'newt', 'salamander', 'gecko', 'iguana', 'chameleon', 'vulture',
+  'condor', 'crane', 'heron', 'stork', 'swan', 'goose', 'duck', 'frog',
+  'crab', 'lobster', 'shrimp', 'snail', 'worm', 'beetle', 'wasp', 'hornet',
+];
+
+function generateAnimalName(): string {
+  const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+  const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+  return `${adj}-${animal}`;
+}
+
 export type Player = 1 | 2;
 
 export interface GameState {
@@ -113,15 +141,16 @@ function getWinnerMessage(scores: { 1: number; 2: number }, names: { 1: string; 
 }
 
 function createInitialState(player1Name: string): GameState {
+  const p1 = player1Name || generateAnimalName();
   const pits = new Array(14).fill(0);
   [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12].forEach(i => pits[i] = 4);
   return {
     pits,
     currentPlayer: 1,
     scores: { 1: 0, 2: 0 },
-    message: `${player1Name || 'Player 1'}'s turn`,
+    message: `${p1}'s turn`,
     isGameOver: false,
-    playerNames: { 1: player1Name || 'Player 1', 2: 'Player 2' },
+    playerNames: { 1: p1, 2: '' },
   };
 }
 
@@ -191,20 +220,22 @@ export async function getGame(id: string): Promise<GameState | null> {
     message: row.message,
     isGameOver: row.status === 'completed',
     lastMove: row.last_move ? JSON.parse(row.last_move) : undefined,
-    playerNames: { 1: row.player1_name, 2: row.player2_name || 'Player 2' },
+    playerNames: { 1: row.player1_name, 2: row.player2_name || '' },
     gameId: row.id,
   };
 }
 
 export async function joinGame(id: string, player2Name: string, playerId?: string): Promise<GameState | null> {
   const game = await getGame(id);
-  if (!game || game.playerNames[2] !== 'Player 2') return null;
+  if (!game) return null;
+
+  const row: any = db.prepare('SELECT player1_id, player2_id FROM Games WHERE id = ?').get(id);
+  if (row?.player2_id) return null;
 
   // Prevent joining your own game
-  const row: any = db.prepare('SELECT player1_id FROM Games WHERE id = ?').get(id);
   if (row?.player1_id && row.player1_id === playerId) return null;
 
-  const state = { ...game, playerNames: { ...game.playerNames, 2: player2Name || 'Player 2' } };
+  const state = { ...game, playerNames: { ...game.playerNames, 2: player2Name || generateAnimalName() } };
 
   db.prepare(`
     UPDATE Games
@@ -223,9 +254,16 @@ export async function joinGame(id: string, player2Name: string, playerId?: strin
   return state;
 }
 
-export async function makeMove(id: string, player: Player, pitIndex: number): Promise<GameState | null> {
+export async function makeMove(id: string, player: Player, pitIndex: number, playerId?: string): Promise<GameState | null> {
   const game = await getGame(id);
   if (!game || game.isGameOver || game.currentPlayer !== player) return null;
+
+  // Validate that the move sender is actually the player they claim to be
+  if (playerId) {
+    const row: any = db.prepare('SELECT player1_id, player2_id FROM Games WHERE id = ?').get(id);
+    if (player === 1 && row?.player1_id && row.player1_id !== playerId) return null;
+    if (player === 2 && row?.player2_id && row.player2_id !== playerId) return null;
+  }
 
   const result = sow(game, pitIndex);
   if (!result) return null;

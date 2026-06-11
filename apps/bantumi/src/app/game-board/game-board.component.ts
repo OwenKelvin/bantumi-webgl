@@ -52,12 +52,31 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
         </div>
       }
 
+      <!-- Waiting for Opponent Overlay -->
+      @if (isOnline() && !game.playerNames()[2]) {
+        <div class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#1A120B]/95 backdrop-blur-sm">
+          <div class="flex flex-col items-center gap-6 p-10 rounded-2xl bg-[#2C1810] border border-[#5C3A1E] shadow-2xl max-w-md w-full mx-4">
+            <div class="w-16 h-16 rounded-full border-4 border-[#5C3A1E] border-t-[#FFD700] animate-spin"></div>
+            <h2 class="text-2xl font-bold text-[#F5E6D3]">Waiting for Opponent</h2>
+            <p class="text-sm text-[#A67B5B] text-center">
+              Share this game with a friend so they can join and play.
+            </p>
+            <button
+              (click)="router.navigate(['/'])"
+              class="px-6 py-2.5 rounded-full bg-[#6B4226] text-[#F5E6D3] font-medium text-sm hover:bg-[#8B5E3C] transition-all duration-200"
+            >
+              Back to Lobby
+            </button>
+          </div>
+        </div>
+      }
+
       <!-- Header / Scores -->
       <div class="absolute top-4 left-0 right-0 flex justify-between items-center px-8 z-10">
         <div class="flex flex-col items-start"
              [class.opacity-60]="game.currentPlayer() !== 2"
              [class.opacity-100]="game.currentPlayer() === 2">
-          <span class="text-sm text-[#E8E8E8] font-medium uppercase tracking-wider">{{ game.playerNames()[2] || 'Player 2' }}</span>
+          <span class="text-sm text-[#E8E8E8] font-medium uppercase tracking-wider">{{ game.playerNames()[2] || 'Waiting for opponent' }}</span>
           <span class="text-3xl font-bold text-[#E8E8E8]">{{ game.scores()[2] }}</span>
         </div>
 
@@ -307,6 +326,7 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
   private animFrameId = 0;
   private hoveredPit = signal(-1);
   private notificationTimer: ReturnType<typeof setTimeout> | null = null;
+  private notifiedGameOver = false;
 
   constructor() {
     effect(() => {
@@ -336,6 +356,30 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
         this.game.previousPitsForAnimation.set(null);
       }
     });
+
+    effect(() => {
+      const isOver = this.game.isGameOver();
+      const animating = this.game.animating();
+      const mode = this.game.gameMode();
+      if (
+        isOver &&
+        !animating &&
+        !this.notifiedGameOver &&
+        (mode === 'host' || mode === 'guest' || mode === 'spectator')
+      ) {
+        this.notifiedGameOver = true;
+        const msg = this.game.message();
+        if (msg.includes('forfeit')) {
+          this.triggerNotification(msg, 'capture');
+        } else {
+          const type = msg.includes('draw') ? 'draw' : 'win';
+          this.triggerNotification(msg, type);
+        }
+      }
+      if (!isOver) {
+        this.notifiedGameOver = false;
+      }
+    });
   }
 
   isLocal(): boolean {
@@ -349,6 +393,14 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
 
   isSpectator(): boolean {
     return this.game.gameMode() === 'spectator';
+  }
+
+  /** Returns the pit indices this user is allowed to click in online mode */
+  private getMyPits(): number[] {
+    const mode = this.game.gameMode();
+    if (mode === 'host') return [0, 1, 2, 3, 4, 5];
+    if (mode === 'guest') return [7, 8, 9, 10, 11, 12];
+    return [];
   }
 
   ngAfterViewInit(): void {
@@ -417,7 +469,9 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
     if (pitIndex < 0) return;
 
     if (this.isOnline()) {
-      // Online mode: emit move to server
+      // Online mode: only allow clicking your own pits, and only on your turn
+      const myPits = this.getMyPits();
+      if (!myPits.includes(pitIndex)) return;
       if (!this.game.canPlay(pitIndex)) return;
       this.game.setAnimating(true);
       this.network.sendMove(this.game.gameId()!, this.game.currentPlayer(), pitIndex);
@@ -466,6 +520,14 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
     const y = event.clientY - rect.top;
 
     const pitIndex = this.renderer.screenToPit(x, y);
+    // In online mode, only highlight your own pits
+    if (this.isOnline() && pitIndex >= 0) {
+      const myPits = this.getMyPits();
+      if (!myPits.includes(pitIndex)) {
+        this.hoveredPit.set(-1);
+        return;
+      }
+    }
     if (pitIndex !== this.hoveredPit()) {
       this.hoveredPit.set(pitIndex);
     }

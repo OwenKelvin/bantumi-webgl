@@ -49,7 +49,7 @@ export class GameNetworkService {
   }
 
   sendMove(gameId: string, player: Player, pitIndex: number): void {
-    this.socket?.emit('move', { gameId, player, pitIndex });
+    this.socket?.emit('move', { gameId, player, pitIndex, playerId: this.playerId.playerId() });
   }
 
   createGame(player1Name: string) {

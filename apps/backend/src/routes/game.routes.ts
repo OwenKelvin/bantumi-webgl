@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createGame, getGames, getGame, joinGame, makeMove, getActiveGameForPlayer, forfeitGame } from '../services/game.service';
+import { getIo } from '../services/socket.service';
 
 const router = Router();
 
@@ -53,6 +54,10 @@ router.post('/:id/join', async (req, res) => {
   try {
     const game = await joinGame(req.params.id, player2Name, playerId);
     if (!game) return res.status(400).json({ error: 'Cannot join game' });
+    const io = getIo();
+    if (io) {
+      io.to(req.params.id).emit('state-update', game);
+    }
     res.json(game);
   } catch (err) {
     console.error('Join game error:', err);
@@ -61,9 +66,9 @@ router.post('/:id/join', async (req, res) => {
 });
 
 router.post('/:id/move', async (req, res) => {
-  const { player, pitIndex } = req.body;
+  const { player, pitIndex, playerId } = req.body;
   try {
-    const game = await makeMove(req.params.id, player, pitIndex);
+    const game = await makeMove(req.params.id, player, pitIndex, playerId);
     if (!game) return res.status(400).json({ error: 'Invalid move' });
     res.json(game);
   } catch (err) {
@@ -77,6 +82,16 @@ router.post('/:id/forfeit', async (req, res) => {
   try {
     const game = await forfeitGame(req.params.id, playerId);
     if (!game) return res.status(400).json({ error: 'Cannot forfeit game' });
+    const io = getIo();
+    if (io) {
+      io.to(req.params.id).emit('state-update', game);
+      io.to(req.params.id).emit('game-over', {
+        gameId: req.params.id,
+        winner: game.scores[1] > game.scores[2] ? 1 : game.scores[2] > game.scores[1] ? 2 : null,
+        scores: game.scores,
+        reason: 'forfeit',
+      });
+    }
     res.json(game);
   } catch (err) {
     console.error('Forfeit game error:', err);
