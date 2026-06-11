@@ -9,6 +9,7 @@ export function initDb(): void {
       id TEXT PRIMARY KEY,
       player1_name TEXT NOT NULL,
       player2_name TEXT,
+      player1_id TEXT,
       pits TEXT NOT NULL DEFAULT '[4,4,4,4,4,4,0,4,4,4,4,4,4,0]',
       current_player INTEGER NOT NULL DEFAULT 1,
       scores TEXT NOT NULL DEFAULT '{"1":0,"2":0}',
@@ -27,4 +28,12 @@ export function initDb(): void {
       UPDATE Games SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
     END;
   `);
+
+  // Migration: add player1_id if table exists from before this change
+  const colCheck = db.prepare(`
+    SELECT COUNT(*) AS cnt FROM pragma_table_info('Games') WHERE name = 'player1_id'
+  `).get() as { cnt: number };
+  if (colCheck.cnt === 0) {
+    db.exec(`ALTER TABLE Games ADD COLUMN player1_id TEXT;`);
+  }
 }

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { GameNetworkService } from '../core/game-network.service';
 import { BantumiGameService } from '../core/bantumi-game.service';
+import { PlayerIdService } from '../core/player-id.service';
 
 @Component({
   selector: 'app-lobby',
@@ -43,18 +44,45 @@ import { BantumiGameService } from '../core/bantumi-game.service';
           />
         </div>
 
-        <!-- Create Game -->
-        <div class="w-full p-4 rounded-xl bg-[#1A120B] border border-[#5C3A1E]/60">
-          <h3 class="text-sm font-semibold text-[#FFE44D] uppercase tracking-wider mb-3">Create Game</h3>
-          <div class="flex gap-3">
-            <button
-              (click)="createGame()"
-              class="px-6 py-2 rounded-full bg-[#FFD700] text-[#1A120B] font-bold hover:bg-[#FFE44D] transition-all"
-            >
-              Create
-            </button>
+        <!-- Active Game Controls -->
+        @if (activeGame(); as ag) {
+          <div class="w-full p-4 rounded-xl bg-[#1A120B] border border-[#5C3A1E]/60">
+            <h3 class="text-sm font-semibold text-[#FFE44D] uppercase tracking-wider mb-3">Your Game</h3>
+            <div class="flex items-center justify-between p-3 rounded-lg bg-[#2C1810] border border-[#5C3A1E]">
+              <div class="flex flex-col">
+                <span class="text-sm text-[#F5E6D3] font-medium">Host: {{ ag.player1Name }}</span>
+                <span class="text-xs text-[#A67B5B]">Status: {{ ag.status }}</span>
+              </div>
+              <div class="flex gap-2">
+                <button
+                  (click)="resumeGame(ag.id)"
+                  class="px-4 py-1.5 rounded-full bg-[#FFD700] text-[#1A120B] text-sm font-bold hover:bg-[#FFE44D] transition-all"
+                >
+                  Resume
+                </button>
+                <button
+                  (click)="forfeitCurrentGame(ag.id)"
+                  class="px-4 py-1.5 rounded-full bg-[#FF8583] text-[#1A120B] text-sm font-bold hover:bg-[#FFB3B1] transition-all"
+                >
+                  Forfeit
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+        } @else {
+          <!-- Create Game -->
+          <div class="w-full p-4 rounded-xl bg-[#1A120B] border border-[#5C3A1E]/60">
+            <h3 class="text-sm font-semibold text-[#FFE44D] uppercase tracking-wider mb-3">Create Game</h3>
+            <div class="flex gap-3">
+              <button
+                (click)="createGame()"
+                class="px-6 py-2 rounded-full bg-[#FFD700] text-[#1A120B] font-bold hover:bg-[#FFE44D] transition-all"
+              >
+                Create
+              </button>
+            </div>
+          </div>
+        }
 
         <!-- Waiting Games -->
         <div class="w-full p-4 rounded-xl bg-[#1A120B] border border-[#5C3A1E]/60">
@@ -69,12 +97,16 @@ import { BantumiGameService } from '../core/bantumi-game.service';
                     <span class="text-sm text-[#F5E6D3] font-medium">Host: {{ g.player1Name }}</span>
                     <span class="text-xs text-[#A67B5B]">Created {{ g.updatedAt | date:'short' }}</span>
                   </div>
-                  <button
-                    (click)="joinGame(g.id)"
-                    class="px-4 py-1.5 rounded-full bg-[#6B4226] text-[#F5E6D3] text-sm hover:bg-[#8B5E3C] transition-all"
-                  >
-                    Join
-                  </button>
+                  @if (isOwnGame(g)) {
+                    <span class="text-xs text-[#58595B]">Your game</span>
+                  } @else {
+                    <button
+                      (click)="joinGame(g.id)"
+                      class="px-4 py-1.5 rounded-full bg-[#6B4226] text-[#F5E6D3] text-sm hover:bg-[#8B5E3C] transition-all"
+                    >
+                      Join
+                    </button>
+                  }
                 </div>
               }
             </div>
@@ -97,7 +129,11 @@ import { BantumiGameService } from '../core/bantumi-game.service';
                     <span class="text-sm text-[#F5E6D3] font-medium">{{ g.player1Name }} vs {{ g.player2Name || '...' }}</span>
                     <span class="text-xs text-[#A67B5B]">Turn: {{ g.message }}</span>
                   </div>
-                  <span class="text-xs px-2 py-1 rounded-full bg-[#5C3A1E] text-[#FFE44D]">Spectate</span>
+                  @if (isOwnGame(g)) {
+                    <span class="text-xs text-[#58595B]">Your game</span>
+                  } @else {
+                    <span class="text-xs px-2 py-1 rounded-full bg-[#5C3A1E] text-[#FFE44D]">Spectate</span>
+                  }
                 </div>
               }
             </div>
@@ -119,20 +155,34 @@ export class LobbyComponent implements OnInit, OnDestroy {
   network = inject(GameNetworkService);
   game = inject(BantumiGameService);
   router = inject(Router);
+  playerId = inject(PlayerIdService);
 
   playerName = signal('');
   waitingGames = signal<any[]>([]);
   ongoingGames = signal<any[]>([]);
+  activeGame = signal<any | null>(null);
   private pollInterval: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
     this.network.connect();
+    this.loadActiveGame();
     this.refreshGames();
     this.pollInterval = setInterval(() => this.refreshGames(), 3000);
   }
 
   ngOnDestroy(): void {
     if (this.pollInterval) clearInterval(this.pollInterval);
+  }
+
+  isOwnGame(g: any): boolean {
+    return g.player1Id === this.playerId.playerId();
+  }
+
+  private loadActiveGame(): void {
+    this.network.getActiveGame().subscribe({
+      next: (game) => this.activeGame.set(game),
+      error: (err) => console.error('Failed to load active game', err),
+    });
   }
 
   createGame(): void {
@@ -145,6 +195,28 @@ export class LobbyComponent implements OnInit, OnDestroy {
         this.router.navigate(['/game', id]);
       },
       error: (err) => console.error('Create game failed', err),
+    });
+  }
+
+  resumeGame(gameId: string): void {
+    this.network.getGame(gameId).subscribe({
+      next: (state) => {
+        this.game.setGameMode('host');
+        this.game.setOnlineState(state);
+        this.network.joinRoom(gameId);
+        this.router.navigate(['/game', gameId]);
+      },
+      error: (err) => console.error('Resume game failed', err),
+    });
+  }
+
+  forfeitCurrentGame(gameId: string): void {
+    this.network.forfeitGame(gameId).subscribe({
+      next: () => {
+        this.activeGame.set(null);
+        this.refreshGames();
+      },
+      error: (err) => console.error('Forfeit game failed', err),
     });
   }
 
@@ -182,5 +254,6 @@ export class LobbyComponent implements OnInit, OnDestroy {
       next: (games) => this.ongoingGames.set(games),
       error: (err) => console.error('Failed to load ongoing games', err),
     });
+    this.loadActiveGame();
   }
 }

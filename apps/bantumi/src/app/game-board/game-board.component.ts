@@ -133,6 +133,26 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
             </button>
           }
         } @else {
+          @if (game.isGameOver()) {
+            <button
+              (click)="router.navigate(['/'])"
+              class="px-6 py-2.5 rounded-full bg-[#FFE44D] text-[#1A120B] font-bold text-sm
+                     hover:bg-[#FFF066] transition-all duration-200 shadow-lg shadow-[#FFE44D]/30 animate-pulse"
+            >
+              Play Again
+            </button>
+          }
+
+          @if (!game.isGameOver() && !isSpectator()) {
+            <button
+              (click)="forfeitCurrentGame()"
+              class="px-6 py-2.5 rounded-full bg-[#FF8583] text-[#1A120B] font-medium text-sm
+                     hover:bg-[#FFB3B1] transition-all duration-200 shadow-lg"
+            >
+              Forfeit
+            </button>
+          }
+
           <button
             (click)="router.navigate(['/'])"
             class="px-6 py-2.5 rounded-full bg-[#6B4226] text-[#F5E6D3] font-medium text-sm
@@ -453,5 +473,16 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
 
   onMouseLeave(): void {
     this.hoveredPit.set(-1);
+  }
+
+  forfeitCurrentGame(): void {
+    const gameId = this.game.gameId();
+    if (!gameId) return;
+    this.network.forfeitGame(gameId).subscribe({
+      next: () => {
+        this.router.navigate(['/']);
+      },
+      error: (err) => console.error('Forfeit failed', err),
+    });
   }
 }

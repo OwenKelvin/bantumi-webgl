@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { createGame, getGames, getGame, joinGame, makeMove } from '../services/game.service';
+import { createGame, getGames, getGame, joinGame, makeMove, getActiveGameForPlayer, forfeitGame } from '../services/game.service';
 
 const router = Router();
 
 router.post('/', async (req, res) => {
-  const { player1Name } = req.body;
+  const { player1Name, playerId } = req.body;
   try {
-    const id = await createGame(player1Name);
+    const id = await createGame(player1Name, playerId);
     res.json({ id });
   } catch (err) {
     console.error('Create game error:', err);
@@ -15,13 +15,25 @@ router.post('/', async (req, res) => {
 });
 
 router.get('/', async (req, res) => {
-  const { status } = req.query;
+  const { status, excludePlayerId } = req.query;
   try {
-    const games = await getGames(status as string | undefined);
+    const games = await getGames(status as string | undefined, excludePlayerId as string | undefined);
     res.json(games);
   } catch (err) {
     console.error('List games error:', err);
     res.status(500).json({ error: 'Failed to list games' });
+  }
+});
+
+router.get('/active', async (req, res) => {
+  const { playerId } = req.query;
+  if (!playerId) return res.status(400).json({ error: 'Missing playerId' });
+  try {
+    const game = await getActiveGameForPlayer(playerId as string);
+    res.json(game || null);
+  } catch (err) {
+    console.error('Active game error:', err);
+    res.status(500).json({ error: 'Failed to get active game' });
   }
 });
 
@@ -37,9 +49,9 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/:id/join', async (req, res) => {
-  const { player2Name } = req.body;
+  const { player2Name, playerId } = req.body;
   try {
-    const game = await joinGame(req.params.id, player2Name);
+    const game = await joinGame(req.params.id, player2Name, playerId);
     if (!game) return res.status(400).json({ error: 'Cannot join game' });
     res.json(game);
   } catch (err) {
@@ -57,6 +69,17 @@ router.post('/:id/move', async (req, res) => {
   } catch (err) {
     console.error('Make move error:', err);
     res.status(500).json({ error: 'Failed to make move' });
+  }
+});
+
+router.post('/:id/forfeit', async (req, res) => {
+  try {
+    const game = await forfeitGame(req.params.id);
+    if (!game) return res.status(400).json({ error: 'Cannot forfeit game' });
+    res.json(game);
+  } catch (err) {
+    console.error('Forfeit game error:', err);
+    res.status(500).json({ error: 'Failed to forfeit game' });
   }
 });
 

@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { io, Socket } from 'socket.io-client';
 import { BantumiGameService, GameState, Player } from './bantumi-game.service';
+import { PlayerIdService } from './player-id.service';
 
 const API_URL = 'https://cb4k88ms-3333.euw.devtunnels.ms/api';
 
@@ -9,6 +10,7 @@ const API_URL = 'https://cb4k88ms-3333.euw.devtunnels.ms/api';
 export class GameNetworkService {
   private http = inject(HttpClient);
   private game = inject(BantumiGameService);
+  private playerId = inject(PlayerIdService);
 
   private socket: Socket | null = null;
   connected = signal(false);
@@ -51,20 +53,28 @@ export class GameNetworkService {
   }
 
   createGame(player1Name: string) {
-    return this.http.post<{ id: string }>(`${API_URL}/games`, { player1Name });
+    return this.http.post<{ id: string }>(`${API_URL}/games`, { player1Name, playerId: this.playerId.playerId() });
   }
 
   joinGame(gameId: string, player2Name: string) {
-    return this.http.post<GameState>(`${API_URL}/games/${gameId}/join`, { player2Name });
+    return this.http.post<GameState>(`${API_URL}/games/${gameId}/join`, { player2Name, playerId: this.playerId.playerId() });
   }
 
   getGames(status?: string) {
-    const params = status ? `?status=${status}` : '';
-    return this.http.get<any[]>(`${API_URL}/games${params}`);
+    const params = [`status=${status || ''}`, `excludePlayerId=${this.playerId.playerId()}`].join('&');
+    return this.http.get<any[]>(`${API_URL}/games?${params}`);
   }
 
   getGame(gameId: string) {
     return this.http.get<GameState>(`${API_URL}/games/${gameId}`);
+  }
+
+  getActiveGame() {
+    return this.http.get<any | null>(`${API_URL}/games/active?playerId=${this.playerId.playerId()}`);
+  }
+
+  forfeitGame(gameId: string) {
+    return this.http.post<GameState>(`${API_URL}/games/${gameId}/forfeit`, {});
   }
 
   private applyRemoteState(state: GameState): void {

@@ -125,15 +125,16 @@ function createInitialState(player1Name: string): GameState {
   };
 }
 
-export async function createGame(player1Name: string): Promise<string> {
+export async function createGame(player1Name: string, player1Id?: string): Promise<string> {
   const state = createInitialState(player1Name);
   const id = randomUUID();
   db.prepare(`
-    INSERT INTO Games (id, player1_name, pits, current_player, scores, status, message)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO Games (id, player1_name, player1_id, pits, current_player, scores, status, message)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     state.playerNames[1],
+    player1Id ?? null,
     JSON.stringify(state.pits),
     state.currentPlayer,
     JSON.stringify(state.scores),
@@ -143,23 +144,33 @@ export async function createGame(player1Name: string): Promise<string> {
   return id;
 }
 
-export async function getGames(status?: string): Promise<any[]> {
-  let rows: any[];
+export async function getGames(status?: string, excludePlayer1Id?: string): Promise<any[]> {
+  let sql = `
+    SELECT id, player1_name, player2_name, player1_id, status, current_player, scores, winner, message, updated_at
+    FROM Games
+  `;
+  const conditions: string[] = [];
+  const params: any[] = [];
+
   if (status) {
-    rows = db.prepare(`
-      SELECT id, player1_name, player2_name, status, current_player, scores, winner, message, updated_at
-      FROM Games WHERE status = ? ORDER BY updated_at DESC
-    `).all(status);
-  } else {
-    rows = db.prepare(`
-      SELECT id, player1_name, player2_name, status, current_player, scores, winner, message, updated_at
-      FROM Games ORDER BY updated_at DESC
-    `).all();
+    conditions.push('status = ?');
+    params.push(status);
   }
+  if (excludePlayer1Id) {
+    conditions.push('(player1_id IS NULL OR player1_id != ?)');
+    params.push(excludePlayer1Id);
+  }
+  if (conditions.length > 0) {
+    sql += ' WHERE ' + conditions.join(' AND ');
+  }
+  sql += ' ORDER BY updated_at DESC';
+
+  const rows = db.prepare(sql).all(...params);
   return rows.map((r: any) => ({
     id: r.id,
     player1Name: r.player1_name,
     player2Name: r.player2_name,
+    player1Id: r.player1_id,
     status: r.status,
     currentPlayer: r.current_player,
     scores: JSON.parse(r.scores),
@@ -184,9 +195,13 @@ export async function getGame(id: string): Promise<GameState | null> {
   };
 }
 
-export async function joinGame(id: string, player2Name: string): Promise<GameState | null> {
+export async function joinGame(id: string, player2Name: string, playerId?: string): Promise<GameState | null> {
   const game = await getGame(id);
   if (!game || game.playerNames[2] !== 'Player 2') return null;
+
+  // Prevent joining your own game
+  const row: any = db.prepare('SELECT player1_id FROM Games WHERE id = ?').get(id);
+  if (row?.player1_id && row.player1_id === playerId) return null;
 
   const state = { ...game, playerNames: { ...game.playerNames, 2: player2Name || 'Player 2' } };
 
@@ -235,4 +250,52 @@ export async function makeMove(id: string, player: Player, pitIndex: number): Pr
   );
 
   return newState;
+}
+
+export async function getActiveGameForPlayer(playerId: string): Promise<any | null> {
+  const row: any = db.prepare(`
+    SELECT id, player1_name, player2_name, player1_id, status, current_player, scores, winner, message, updated_at
+    FROM Games
+    WHERE player1_id = ? AND status IN ('waiting', 'ongoing')
+    ORDER BY updated_at DESC
+    LIMIT 1
+  `).get(playerId);
+  if (!row) return null;
+  return {
+    id: row.id,
+    player1Name: row.player1_name,
+    player2Name: row.player2_name,
+    player1Id: row.player1_id,
+    status: row.status,
+    currentPlayer: row.current_player,
+    scores: JSON.parse(row.scores),
+    winner: row.winner,
+    message: row.message,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function forfeitGame(id: string): Promise<GameState | null> {
+  const game = await getGame(id);
+  if (!game || game.isGameOver) return null;
+
+  // Forfeiting player is always player 1 (host), so player 2 wins
+  const forfeiting = 1;
+  const winner: Player = forfeiting === 1 ? 2 : 1;
+
+  const state: GameState = {
+    ...game,
+    isGameOver: true,
+    scores: { ...game.scores, [winner]: game.scores[winner] + 999 },
+    message: `${game.playerNames[forfeiting]} forfeited. ${game.playerNames[winner]} wins!`,
+    lastMove: game.lastMove,
+  };
+
+  db.prepare(`
+    UPDATE Games
+    SET status = ?, message = ?, winner = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).run('completed', state.message, winner, id);
+
+  return state;
 }
