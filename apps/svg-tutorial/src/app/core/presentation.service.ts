@@ -11,7 +11,7 @@ export class PresentationService {
   private document = inject(DOCUMENT);
 
   readonly currentIndex = signal(0);
-  readonly totalSlides = signal(8);
+  readonly totalSlides = signal(9);
   readonly direction = signal<'forward' | 'backward'>('forward');
   readonly progress = computed(() => ((this.currentIndex() + 1) / this.totalSlides()) * 100);
   readonly isThumbnailsVisible = signal(false);

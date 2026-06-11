@@ -56,6 +56,7 @@ export class SlideThumbnails {
     { id: 'binding', title: 'Data Binding' },
     { id: 'components', title: 'SVG Components' },
     { id: 'animation', title: 'Animation' },
+    { id: 'morphing', title: 'Morphing' },
     { id: 'gradient', title: 'Gradient SVG' },
     { id: 'webgl', title: 'WebGL Basics' },
     { id: 'coming-soon', title: 'Coming Soon' },

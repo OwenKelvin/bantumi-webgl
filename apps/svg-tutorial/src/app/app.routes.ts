@@ -5,6 +5,7 @@ import { DataBindingSlide } from './slides/data-binding-slide/data-binding-slide
 import { SvgComponentsSlide } from './slides/svg-components-slide/svg-components-slide';
 import { AnimationSlide } from './slides/animation-slide/animation-slide';
 import { GradientSvgSlide } from './slides/gradient-svg-slide/gradient-svg-slide';
+import { MorphingSlide } from './slides/morphing-slide/morphing-slide';
 import { WebglSlide } from './slides/webgl-slide/webgl-slide';
 import { ComingSoonSlide } from './slides/coming-soon-slide/coming-soon-slide';
 
@@ -15,7 +16,8 @@ export const appRoutes: Routes = [
   { path: 'slide/3', component: DataBindingSlide },
   { path: 'slide/4', component: SvgComponentsSlide },
   { path: 'slide/5', component: AnimationSlide },
-  { path: 'slide/6', component: GradientSvgSlide },
-  { path: 'slide/7', component: WebglSlide },
-  { path: 'slide/8', component: ComingSoonSlide },
+  { path: 'slide/6', component: MorphingSlide },
+  { path: 'slide/7', component: GradientSvgSlide },
+  { path: 'slide/8', component: WebglSlide },
+  { path: 'slide/9', component: ComingSoonSlide },
 ];
