@@ -1,13 +1,13 @@
 import { Component } from '@angular/core';
-import { GameBoardComponent } from './game-board/game-board.component';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [GameBoardComponent],
+  imports: [RouterOutlet],
   template: `
     <div class="w-screen h-screen overflow-hidden bg-[#1A120B]">
-      <app-game-board />
+      <router-outlet />
     </div>
   `,
 })

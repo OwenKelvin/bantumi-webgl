@@ -1,5 +1,7 @@
 import { Component, ElementRef, ViewChild, inject, signal, effect, AfterViewInit, OnDestroy } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { BantumiGameService, Player } from '../core/bantumi-game.service';
+import { GameNetworkService } from '../core/game-network.service';
 import { WebGLRendererService } from '../core/webgl-renderer.service';
 
 @Component({
@@ -8,8 +10,8 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
   template: `
     <div class="relative w-full h-full flex flex-col items-center justify-center select-none">
 
-      <!-- Setup Overlay -->
-      @if (!game.gameStarted()) {
+      <!-- Setup Overlay (local only) -->
+      @if (!game.gameStarted() && isLocal()) {
         <div class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#1A120B]/95 backdrop-blur-sm">
           <div class="flex flex-col items-center gap-8 p-10 rounded-2xl bg-[#2C1810] border border-[#5C3A1E] shadow-2xl max-w-md w-full mx-4">
             <h1 class="text-3xl font-bold text-[#F5E6D3]">Bantumi</h1>
@@ -68,6 +70,14 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
               {{ game.message() }}
             </span>
           </div>
+          @if (isOnline()) {
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="w-1.5 h-1.5 rounded-full"
+                    [class.bg-green-500]="network.connected()"
+                    [class.bg-red-500]="!network.connected()"></span>
+              <span class="text-[10px] text-[#A67B5B]">{{ network.connected() ? 'Online' : 'Offline' }}</span>
+            </div>
+          }
         </div>
 
         <div class="flex flex-col items-end"
@@ -82,6 +92,7 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
       <canvas
         #canvas
         class="w-full h-full cursor-pointer"
+        [class.cursor-not-allowed]="isSpectator()"
         (click)="onClick($event)"
         (mousemove)="onMouseMove($event)"
         (mouseleave)="onMouseLeave()"
@@ -103,21 +114,31 @@ import { WebGLRendererService } from '../core/webgl-renderer.service';
 
       <!-- Controls -->
       <div class="absolute bottom-6 flex items-center gap-4 z-10">
-        <button
-          (click)="game.resetGame(); game.startGame()"
-          class="px-6 py-2.5 rounded-full bg-[#6B4226] text-[#F5E6D3] font-medium text-sm
-                 hover:bg-[#8B5E3C] transition-all duration-200 shadow-lg border border-[#A67B5B]/60"
-        >
-          New Game
-        </button>
-
-        @if (game.isGameOver()) {
+        @if (isLocal()) {
           <button
             (click)="game.resetGame(); game.startGame()"
-            class="px-6 py-2.5 rounded-full bg-[#FFE44D] text-[#1A120B] font-bold text-sm
-                   hover:bg-[#FFF066] transition-all duration-200 shadow-lg shadow-[#FFE44D]/30 animate-pulse"
+            class="px-6 py-2.5 rounded-full bg-[#6B4226] text-[#F5E6D3] font-medium text-sm
+                   hover:bg-[#8B5E3C] transition-all duration-200 shadow-lg border border-[#A67B5B]/60"
           >
-            Play Again
+            New Game
+          </button>
+
+          @if (game.isGameOver()) {
+            <button
+              (click)="game.resetGame(); game.startGame()"
+              class="px-6 py-2.5 rounded-full bg-[#FFE44D] text-[#1A120B] font-bold text-sm
+                     hover:bg-[#FFF066] transition-all duration-200 shadow-lg shadow-[#FFE44D]/30 animate-pulse"
+            >
+              Play Again
+            </button>
+          }
+        } @else {
+          <button
+            (click)="router.navigate(['/'])"
+            class="px-6 py-2.5 rounded-full bg-[#6B4226] text-[#F5E6D3] font-medium text-sm
+                   hover:bg-[#8B5E3C] transition-all duration-200 shadow-lg border border-[#A67B5B]/60"
+          >
+            Back to Lobby
           </button>
         }
 
@@ -254,6 +275,9 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
 
   game = inject(BantumiGameService);
   renderer = inject(WebGLRendererService);
+  network = inject(GameNetworkService);
+  route = inject(ActivatedRoute);
+  router = inject(Router);
 
   showHelp = signal(false);
   showNotification = signal(false);
@@ -263,6 +287,49 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
   private animFrameId = 0;
   private hoveredPit = signal(-1);
   private notificationTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    effect(() => {
+      const preMovePits = this.game.previousPitsForAnimation();
+      const state = this.game.state();
+      if (
+        preMovePits &&
+        state.lastMove &&
+        this.isOnline()
+      ) {
+        const from = state.lastMove.from;
+        const player: Player = [0, 1, 2, 3, 4, 5].includes(from) ? 1 : 2;
+        const { steps, captures } = this.game.computeSowSteps(preMovePits, player, from);
+
+        const onComplete = () => {
+          this.game.setAnimating(false);
+          if (this.game.isGameOver()) {
+            const msg = this.game.message();
+            const type = msg.includes('draw') ? 'draw' : 'win';
+            this.triggerNotification(msg, type);
+          } else if (captures.length > 0) {
+            this.triggerNotification('Captured!', 'capture');
+          }
+        };
+
+        this.renderer.startSowAnimation(preMovePits, steps, captures, onComplete);
+        this.game.previousPitsForAnimation.set(null);
+      }
+    });
+  }
+
+  isLocal(): boolean {
+    return this.game.gameMode() === 'local';
+  }
+
+  isOnline(): boolean {
+    const mode = this.game.gameMode();
+    return mode === 'host' || mode === 'guest' || mode === 'spectator';
+  }
+
+  isSpectator(): boolean {
+    return this.game.gameMode() === 'spectator';
+  }
 
   ngAfterViewInit(): void {
     const canvas = this.canvasRef.nativeElement;
@@ -281,7 +348,27 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
     // Start render loop
     this.renderLoop();
 
-    // Clean up observer on destroy
+    // Route handling for online games (refreshes / direct links)
+    this.route.params.subscribe((params) => {
+      const gameId = params['id'];
+      if (gameId && !this.game.gameMode()) {
+        // Direct navigation without lobby setup: default to spectator
+        this.network.connect();
+        this.network.getGame(gameId).subscribe({
+          next: (state) => {
+            this.game.setGameMode('spectator');
+            this.game.setOnlineState(state);
+            this.network.joinRoom(gameId);
+          },
+          error: (err) => console.error('Failed to load game', err),
+        });
+      } else if (gameId && this.game.gameMode()) {
+        // Already configured by lobby, just ensure socket room
+        this.network.connect();
+        this.network.joinRoom(gameId);
+      }
+    });
+
     this.ngOnDestroy = () => {
       cancelAnimationFrame(this.animFrameId);
       resizeObserver.disconnect();
@@ -299,33 +386,43 @@ export class GameBoardComponent implements AfterViewInit, OnDestroy {
   }
 
   onClick(event: MouseEvent): void {
+    if (this.isSpectator()) return;
+
     const canvas = this.canvasRef.nativeElement;
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
 
     const pitIndex = this.renderer.screenToPit(x, y);
-    if (pitIndex >= 0) {
-      const preMovePits = [...this.game.state().pits];
-      const result = this.game.sow(pitIndex);
-      if (result) {
-        this.game.setAnimating(true);
+    if (pitIndex < 0) return;
 
-        // Build the notification callback to fire after animation completes
-        const onAnimComplete = () => {
-          if (this.game.isGameOver()) {
-            const msg = this.game.message();
-            const type = msg.includes('draw') ? 'draw' : 'win';
-            this.triggerNotification(msg, type);
-          } else if (result.captures.length > 0) {
-            this.triggerNotification('Captured!', 'capture');
-          } else if (result.extraTurn) {
-            this.triggerNotification('Extra Turn!', 'extra');
-          }
-        };
+    if (this.isOnline()) {
+      // Online mode: emit move to server
+      if (!this.game.canPlay(pitIndex)) return;
+      this.game.setAnimating(true);
+      this.network.sendMove(this.game.gameId()!, this.game.currentPlayer(), pitIndex);
+      return;
+    }
 
-        this.renderer.startSowAnimation(preMovePits, result.steps, result.captures, onAnimComplete);
-      }
+    // Local mode: sow directly
+    const preMovePits = [...this.game.state().pits];
+    const result = this.game.sow(pitIndex);
+    if (result) {
+      this.game.setAnimating(true);
+
+      const onAnimComplete = () => {
+        if (this.game.isGameOver()) {
+          const msg = this.game.message();
+          const type = msg.includes('draw') ? 'draw' : 'win';
+          this.triggerNotification(msg, type);
+        } else if (result.captures.length > 0) {
+          this.triggerNotification('Captured!', 'capture');
+        } else if (result.extraTurn) {
+          this.triggerNotification('Extra Turn!', 'extra');
+        }
+      };
+
+      this.renderer.startSowAnimation(preMovePits, result.steps, result.captures, onAnimComplete);
     }
   }
 

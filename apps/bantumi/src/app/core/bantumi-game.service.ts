@@ -19,6 +19,7 @@ export interface GameState {
   lastMove?: { from: number; to: number; captures: number[] };
   playerNames: { 1: string; 2: string };
   gameStarted: boolean;
+  gameId?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -35,6 +36,10 @@ export class BantumiGameService {
   readonly animating = computed(() => this.state().animating);
   readonly playerNames = computed(() => this.state().playerNames);
   readonly gameStarted = computed(() => this.state().gameStarted);
+  readonly gameId = computed(() => this.state().gameId);
+
+  readonly gameMode = signal<'local' | 'host' | 'guest' | 'spectator' | null>(null);
+  readonly previousPitsForAnimation = signal<number[] | null>(null);
 
   /** Returns the pit indices for a player's regular pits */
   getPlayerPits(player: Player): number[] {
@@ -162,6 +167,47 @@ export class BantumiGameService {
 
   setAnimating(value: boolean): void {
     this.state.update(s => ({ ...s, animating: value }));
+  }
+
+  setGameMode(mode: 'local' | 'host' | 'guest' | 'spectator' | null): void {
+    this.gameMode.set(mode);
+  }
+
+  setOnlineState(state: GameState): void {
+    this.state.set({ ...state, gameStarted: true });
+  }
+
+  /** Pure helper: compute sow steps and captures from a pre-move pit array without mutating state. */
+  computeSowSteps(pits: number[], player: Player, pitIndex: number): { steps: number[]; captures: number[] } {
+    const seeds = pits[pitIndex];
+    const steps: number[] = [pitIndex];
+    let currentIndex = pitIndex;
+    const opponentStore = player === 1 ? 13 : 6;
+    const ownPits = player === 1 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12];
+    const ownStore = player === 1 ? 6 : 13;
+
+    // Simulate distribution on a copy
+    const sim = [...pits];
+    sim[pitIndex] = 0;
+    let remaining = seeds;
+
+    while (remaining > 0) {
+      currentIndex = (currentIndex + 1) % this.TOTAL_PITS;
+      if (currentIndex === opponentStore) continue;
+      sim[currentIndex]++;
+      remaining--;
+      steps.push(currentIndex);
+    }
+
+    let captures: number[] = [];
+    if (ownPits.includes(currentIndex) && sim[currentIndex] === 1) {
+      const oppositeIndex = 12 - currentIndex;
+      if (sim[oppositeIndex] > 0) {
+        captures = [currentIndex, oppositeIndex];
+      }
+    }
+
+    return { steps, captures };
   }
 
   private createInitialState(): GameState {
