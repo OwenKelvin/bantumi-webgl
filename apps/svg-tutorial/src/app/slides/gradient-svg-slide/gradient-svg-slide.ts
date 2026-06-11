@@ -207,7 +207,7 @@ export class GradientSvgSlide {
 
     const defs = `
   <defs>
-    <linearGradient id="customGradient" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">
+    <linearGradient id="customGradient" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%" gradientUnits="userSpaceOnUse">
 ${stopsHtml}
     </linearGradient>
   </defs>`;
