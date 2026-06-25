@@ -60,6 +60,7 @@ export class SlideThumbnails {
     { id: 'gradient', title: 'Gradient SVG' },
     { id: 'webgl', title: 'WebGL Basics' },
     { id: 'webgl-morph', title: 'WebGL Morph' },
-    { id: 'coming-soon', title: 'Coming Soon' },
+    { id: 'coming-soon', title: 'Advanced Tools' },
+    { id: 'questions', title: 'Questions?' },
   ];
 }

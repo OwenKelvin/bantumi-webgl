@@ -9,6 +9,7 @@ import { MorphingSlide } from './slides/morphing-slide/morphing-slide';
 import { WebglSlide } from './slides/webgl-slide/webgl-slide';
 import { WebglMorphSlide } from './slides/webgl-morph-slide/webgl-morph-slide';
 import { ComingSoonSlide } from './slides/coming-soon-slide/coming-soon-slide';
+import { QuestionsSlide } from './slides/questions-slide/questions-slide';
 
 export const appRoutes: Routes = [
   { path: '', redirectTo: 'slide/1', pathMatch: 'full' },
@@ -22,4 +23,5 @@ export const appRoutes: Routes = [
   { path: 'slide/8', component: WebglSlide },
   { path: 'slide/9', component: WebglMorphSlide },
   { path: 'slide/10', component: ComingSoonSlide },
+  { path: 'slide/11', component: QuestionsSlide },
 ];

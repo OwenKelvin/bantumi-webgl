@@ -4,7 +4,7 @@ import { io, Socket } from 'socket.io-client';
 import { BantumiGameService, GameState, Player } from './bantumi-game.service';
 import { PlayerIdService } from './player-id.service';
 
-const API_URL = 'https://cb4k88ms-3333.euw.devtunnels.ms/api';
+const API_URL = 'https://88k53n15-3333.inc1.devtunnels.ms/api';
 
 @Injectable({ providedIn: 'root' })
 export class GameNetworkService {
@@ -17,7 +17,7 @@ export class GameNetworkService {
 
   connect(): void {
     if (this.socket?.connected) return;
-    this.socket = io('https://cb4k88ms-3333.euw.devtunnels.ms');
+    this.socket = io('https://88k53n15-3333.inc1.devtunnels.ms/');
 
     this.socket.on('connect', () => {
       console.log('Socket connected');
